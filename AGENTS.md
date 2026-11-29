@@ -22,7 +22,7 @@
 
 ## Checks
 
-There is no CI (upstream's `.github/` is deleted; GitHub Actions is disabled). Run from the repo root and record outcomes in the Linear issue and the PR: source revision, environment, checks run and their outcomes, exclusions, remaining limits. Required verification that is deferred blocks merge readiness. Confirm a GitHub check, branch protection or Linear automation exists before relying on it.
+There is no CI (upstream's `.github/` is deleted; GitHub Actions is disabled). Run from the repo root and record outcomes in the GitHub issue and the PR: source revision, environment, checks run and their outcomes, exclusions, remaining limits. Required verification that is deferred blocks merge readiness. Confirm a GitHub check or branch protection exists before relying on it.
 
 ```bash
 tools/gate/ui-lint.sh eslint
@@ -71,23 +71,23 @@ ADR 0002 (no new event types), ADR 0003 (Kubernetes only), ADR 0006 (Team Analyt
 
 ## Release and delivery
 
-- Issues, specs, plans and status live in Linear, team `SIP`, project `true-cvat`; cite as `SIP-NN`; search before creating. This project is what a skill calls the issue tracker: pass `team: SIP` and `project: true-cvat` on every issue create and list. Create an issue with an explicit `state`: `In Progress` for work that starts now, otherwise the status of its triage role.
-- The Linear status is the triage role. Where a skill names a role, set the status:
+- Issues, specs, plans and status live in GitHub Issues in `BuckanovNikita/true-cvat`; this is what a skill calls the issue tracker. Search open and closed issues before creating one. Imported issues retain `SIP-NN` for historical search. Apply `stage: In Progress` for work that starts now, otherwise the stage of its triage role.
+- Apply exactly one open stage label: `stage: Triage`, `stage: Backlog`, `stage: Todo`, `stage: In Progress`, or `stage: In Review`. Where a skill names a role, map it as follows:
 
-  | Role              | Status                                | Meaning                 |
-  | ----------------- | ------------------------------------- | ----------------------- |
-  | `needs-triage`    | `Triage`, no `ready-for-human` label  | Maintainer evaluates    |
-  | `needs-info`      | `Backlog`                             | Waiting on the reporter |
-  | `ready-for-agent` | `Todo`                                | Specified for an agent  |
-  | `ready-for-human` | `Triage` + label `ready-for-human`    | Human implements        |
-  | `wontfix`         | `Canceled`, after a comment says why  | Will not be actioned    |
+  | Role | GitHub representation | Meaning |
+  | --- | --- | --- |
+  | `needs-triage` | `stage: Triage` | Maintainer evaluates |
+  | `needs-info` | `stage: Backlog` | Waiting on the reporter |
+  | `ready-for-agent` | `stage: Todo` | Specified for an agent |
+  | `ready-for-human` | `stage: Triage` + `ready-for-human` | Human implements |
+  | `wontfix` | Close as not planned with `wontfix`, after a comment says why | Will not be actioned |
 
-  `ready-for-human` is the only role with a label; remove it when the issue leaves the role. An issue with no role yet goes to `Triage`. `In Progress`, `In Review`, `Done` and `Duplicate` are past triage. Category roles are labels: `bug` = `Bug`, `enhancement` = `Feature`.
-- A feature is a parent issue with sub-issues; blocked-by relations override readiness. In Review when implementation and its checks are ready; Done after the merged PR reaches `develop`.
+  Remove `ready-for-human` when the issue leaves the role. Category roles are labels: `bug` and `enhancement`.
+- A feature is a parent issue with sub-issues; blocked-by relations override readiness. Set `stage: In Review` when implementation and its checks are ready; close as completed after the merged PR reaches `develop` and acceptance is met.
 - Work on a task branch from `develop`; push only the task branch; open the PR with `gh pr create -R BuckanovNikita/true-cvat --base develop` and check that the PR URL names true-cvat (a fork PR defaults to `cvat-ai/cvat`). Humans merge by squash or rebase.
 - Never push `main`, `develop`, `release` or a tag, never merge locally to deliver, never use GitHub's "Sync fork". Upstream upgrades and release cuts follow docs/maintainers/upstream-upgrade.md and docs/maintainers/release.md and need the owner's word for each push. Publishing an image and deploying each need their own authorization.
-- Stacked PRs: record grouping in Linear; each descendant targets its parent branch; `--force-with-lease` only on task-owned branches.
-- PR texts, commit messages and the repository are public; Linear is private. Check output is not redacted (a failure prints absolute local paths): summarise it, never paste it raw into PRs or commits.
+- Stacked PRs: record grouping in the linked GitHub issues; each descendant targets its parent branch; `--force-with-lease` only on task-owned branches.
+- PR texts, commit messages, and issues are public; review formerly private Linear material before posting it. Check output is not redacted (a failure prints absolute local paths): summarise it, never paste it raw into PRs or commits.
 
 ## Pitfalls
 
@@ -97,7 +97,7 @@ ADR 0002 (no new event types), ADR 0003 (Kubernetes only), ADR 0006 (Team Analyt
 - Upstream's chart Grafana with analytics enabled grants Admin to every visitor without sign-in.
 - Two UI orderings no suite sees: `groupMoved` is called before the first await of the `canvas.groupmoved` handler; frames change only through `changeFrameAsync`.
 - `CLAM_AV=yes` and `CVAT_DEBUG_ENABLED=yes` server builds have never been built.
-- A bare "ticket NN" in comments names the retired local tracker (docs/maintainers/history.md), not Linear.
+- A bare "ticket NN" in comments names the retired local tracker (docs/maintainers/history.md), not an imported `SIP-NN` issue.
 
 ## Language standards
 
