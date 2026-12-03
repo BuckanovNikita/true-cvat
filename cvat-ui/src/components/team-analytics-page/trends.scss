@@ -148,6 +148,13 @@ $trend-end-room: $trend-dot-last * 0.5 + $trend-dot-ring + 1px;
     gap: $ta-section-gap * 0.75 $ta-section-gap;
 }
 
+// one chart per row in an overview narrower than $ta-medium-content: the trends card spans the whole overview
+@container ta-cards (width < #{$ta-medium-content}) {
+    .cvat-team-analytics-trend-charts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 @container ta-trends (width >= 1100px) {
     .cvat-team-analytics-trend-charts {
         grid-template-columns: repeat(4, minmax(0, 1fr));
