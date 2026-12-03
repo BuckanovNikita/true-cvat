@@ -32,6 +32,10 @@ $full-share-width: $grid-unit-size * 6;
     padding: $ta-card-padding;
     border-radius: $ta-radius;
     background: $ta-surface;
+
+    @media (width < #{$ta-narrow-window}) {
+        padding: $ta-card-padding-narrow;
+    }
 }
 
 .cvat-team-analytics-full .cvat-team-analytics-legacy-notice {
@@ -151,12 +155,15 @@ $full-share-width: $grid-unit-size * 6;
 
 // --- the list: rank, name, (keys), bar, value, share, (hints) --------------------------------------------------
 
-// only a wide table scrolls sideways, inside this box; the list fits the card
+// only a wide table scrolls sideways, inside this box; the list fits the card down to its columns' least widths and
+// scrolls in this box below them
 .cvat-team-analytics-full-scroll {
     overflow-x: auto;
 }
 
 .cvat-team-analytics-full-list {
+    // never narrower than its columns, so that its rows' rules and fills reach as far as the box scrolls
+    min-width: min-content;
     font-variant-numeric: tabular-nums;
 }
 
@@ -311,7 +318,7 @@ $full-share-width: $grid-unit-size * 6;
 
     ul {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
         gap: 0 $grid-unit-size * 3;
         margin: 0;
         padding: 0;

@@ -19,7 +19,8 @@
 //                                           full-page screenshots for the comparison with the prototype,
 //                                           which a person makes.
 //   node fixes_browser.cjs page ORG         the page after tickets 02-06, as ta-admin in ORG: the filter bar
-//                                           and the Settings button at one height (1024, 1400, 1920 px), the
+//                                           and the Settings button at one height, the freshness stamp in the
+//                                           header left of Settings (1024, 1400, 1920 px), the
 //                                           operations card without sideways scroll over a width sweep, the
 //                                           project and annotator selectors (an open popup never makes the page
 //                                           scroll sideways and stays inside the page container), the terms'
@@ -484,23 +485,41 @@ const termOf = (label) => {
 
 const CONTROLS = ['.cvat-team-analytics-periods', '.cvat-team-analytics-shapes', '.cvat-team-analytics-step',
     '.cvat-team-analytics-filter-project', '.cvat-team-analytics-filter-annotator'];
+// The freshness stamp is looked for anywhere on the page (a stamp left in the filter row is reported, not taken for
+// "not shown"); its place is judged against the header and the Settings button.
 const BAR = `(() => {
     const box = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect();
         return { height: Math.round(b.height * 10) / 10, centre: Math.round((b.top + b.height / 2) * 10) / 10 }; };
-    const header = document.querySelector(".cvat-team-analytics-header")?.getBoundingClientRect();
+    const headerElement = document.querySelector(".cvat-team-analytics-header");
+    const header = headerElement?.getBoundingClientRect();
     const button = document.querySelector(".cvat-team-analytics-header .cvat-team-analytics-settings-button");
     const b = button?.getBoundingClientRect();
     const chips = document.querySelector(".cvat-team-analytics-filter-chips");
+    const stamp = document.querySelector(".cvat-team-analytics-freshness");
+    const s = stamp?.getBoundingClientRect();
     return {
         controls: Object.fromEntries(${JSON.stringify(CONTROLS)}.map((s) => [s, box(s)])),
-        freshness: box(".cvat-team-analytics-freshness"),
+        freshness: s ? { height: Math.round(s.height * 10) / 10, centre: Math.round((s.top + s.height / 2) * 10) / 10,
+            right: Math.round(s.right * 10) / 10, in_header: stamp.parentElement === headerElement,
+            before_settings: !!button && stamp.nextElementSibling === button,
+            in_filters: document.querySelectorAll(".cvat-team-analytics-filters .cvat-team-analytics-freshness").length } : null,
         settings: b ? { height: Math.round(b.height * 10) / 10, right: Math.round(b.right), header_right: Math.round(header.right),
+            left: Math.round(b.left * 10) / 10, centre: Math.round((b.top + b.height / 2) * 10) / 10,
+            last: button === headerElement.lastElementChild,
             gear: !!button.querySelector(".anticon-setting"), text: button.textContent.trim() } : null,
         chips_margin: chips ? getComputedStyle(chips).marginBottom : null,
     };
 })()`;
 
-// 1. every filter control and the Settings button 36 px tall; controls on one line share a centre (±0.5 px)
+// $ta-control-height of cvat-ui/src/components/team-analytics-page/_tokens.scss: every control of the filter row
+// (ta-tray, ta-control) and the Settings button (settings.scss) is this tall
+const CONTROL_HEIGHT = 32;
+// $ta-line-sm of _tokens.scss: the freshness stamp is one line of $ta-font-sm text (styles.scss: white-space nowrap
+// in every window this step measures; only below $ta-narrow-window, 600 px, may it wrap)
+const STAMP_HEIGHT = 18;
+
+// 1. every filter control and the Settings button 32 px tall; controls on one line share a centre (±0.5 px); the
+// freshness stamp in the page header, the Settings button's previous sibling, on its line and left of it
 async function filterBar(page, org) {
     const month = new Date().toISOString().slice(0, 7); // a month period shows the step arrows too
     await openTA(page, org, `period=month&month=${month}`);
@@ -511,9 +530,9 @@ async function filterBar(page, org) {
         const bar = await page.evaluate(BAR);
         const missing = CONTROLS.filter((s) => !bar.controls[s]);
         check(!missing.length, `${width} px: no ${missing.join(', ')} on the month's filter bar`);
-        const heights = Object.entries(bar.controls).filter(([, c]) => Math.abs(c.height - 36) > 0.5);
-        check(!heights.length, `${width} px: controls not 36 px tall: ${JSON.stringify(heights)}`);
-        // controls whose centres lie within 20 px are on one line (a wrapped line is 36 px and a gap further down)
+        const heights = Object.entries(bar.controls).filter(([, c]) => Math.abs(c.height - CONTROL_HEIGHT) > 0.5);
+        check(!heights.length, `${width} px: controls not ${CONTROL_HEIGHT} px tall: ${JSON.stringify(heights)}`);
+        // controls whose centres lie within 20 px are on one line (a wrapped line is 32 px and a gap further down)
         const lines = [];
         for (const [s, c] of Object.entries(bar.controls)) {
             const line = lines.find((l) => Math.abs(l.centre - c.centre) < 20);
@@ -522,30 +541,45 @@ async function filterBar(page, org) {
         const off = lines.filter((l) => Math.max(...l.items.map((i) => i[1])) - Math.min(...l.items.map((i) => i[1])) > 0.5);
         check(!off.length, `${width} px: controls on one line with different centres: ${JSON.stringify(off)}`);
         if (width === 1920) check(lines.length === 1, `1920 px: the filter bar wraps into ${lines.length} lines: ${JSON.stringify(lines)}`);
-        check(!bar.freshness || bar.freshness.height >= 35.5, `${width} px: freshness ${JSON.stringify(bar.freshness)}, expected at least 36 px`);
         const st = bar.settings;
-        check(!!st && Math.abs(st.height - 36) <= 0.5 && Math.abs(st.right - st.header_right) <= 1 && st.gear && st.text === 'Настройки',
-            `${width} px: the settings button ${JSON.stringify(st)}, expected "Настройки" with a gear, 36 px, at the header's right end`);
+        check(!!st && Math.abs(st.height - CONTROL_HEIGHT) <= 0.5 && Math.abs(st.right - st.header_right) <= 1 && st.last
+            && st.gear && st.text === 'Настройки',
+            `${width} px: the settings button ${JSON.stringify(st)}, expected "Настройки" with a gear, ${CONTROL_HEIGHT} px, `
+            + 'the header\'s last child at its right end');
+        // the stamp is shown only when the status names a refresh; shown, it is where the header puts it
+        const fr = bar.freshness;
+        check(!fr || (fr.in_header && fr.before_settings && fr.in_filters === 0 && Math.abs(fr.height - STAMP_HEIGHT) <= 0.5
+            && fr.right <= st.left && Math.abs(fr.centre - st.centre) <= 0.5),
+            `${width} px: freshness ${JSON.stringify(fr)} (Settings ${JSON.stringify(st)}), expected in the page header (not `
+            + `the filter row) right before the Settings button, ${STAMP_HEIGHT} px tall, left of it with the same centre (±0.5 px)`);
         check(bar.chips_margin === '0px', `${width} px: the filter chips' margin-bottom is ${bar.chips_margin}, expected 0px`);
-        log(`${width} px: ${CONTROLS.length} controls 36 px on ${lines.length} line(s) (centres ${lines.map((l) => l.centre).join(', ')}); `
-            + `Settings 36 px at the header's right end; freshness ${bar.freshness ? `${bar.freshness.height} px` : 'not shown'}`);
+        log(`${width} px: ${CONTROLS.length} controls ${CONTROL_HEIGHT} px on ${lines.length} line(s) (centres ${lines.map((l) => l.centre).join(', ')}); `
+            + `Settings ${CONTROL_HEIGHT} px at the header's right end; freshness ${fr ? `${fr.height} px in the header before Settings` : 'not shown'}`);
     }
 }
 
-// 2. the operations card never scrolls sideways from 1024 to 1920 px: every 8 px, and every width at which the cards'
-// grid (repeat(auto-fit, minmax(min(100%, 420px), 1fr)), 16 px gap) changes its number of columns, which is where a
-// card is narrowest (420 px when the content box allows it). The change widths are found on the page itself: between
-// two sweep widths with different column counts, every pixel is measured. Other tables that scroll sideways are
+// 2. the operations card never scrolls sideways from 1024 to 1920 px: every 8 px, and every width at which the
+// operations card changes the number of columns it spans in its section's grid, which is where it is narrowest. The
+// grid is .cvat-team-analytics-section-body: 12 columns, 16 px gap ($ta-gap); the card spans 8 of them below
+// $ta-wide-content (1192 px) of .cvat-team-analytics-cards and 5 from it on, 9 when it is the section's last card
+// (styles.scss, _tokens.scss; all 12 below $ta-medium-content, 900 px, which a 1024 px window does not reach). The
+// change widths are found on the page itself: the span is read from the laid-out card against the grid's tracks, and
+// between two sweep widths with different spans every pixel is measured. Other tables that scroll sideways are
 // listed with their card and widths, not judged.
 const SWEEP = `(() => {
     const card = document.querySelector("section.cvat-team-analytics-operations");
     const wrap = card?.querySelector(".cvat-team-analytics-operations-scroll");
-    const grid = card?.closest(".cvat-team-analytics-cards");
-    const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length : 0;
+    const grid = card?.closest(".cvat-team-analytics-section-body");
+    const tracks = grid ? getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).map(parseFloat) : [];
+    const gap = grid ? parseFloat(getComputedStyle(grid).columnGap) || 0 : 0;
+    const width = card ? card.getBoundingClientRect().width : 0;
+    // the columns the card covers: its width is n tracks and n - 1 gaps
+    const columns = tracks.length && width ? Math.round((width + gap) / (tracks[0] + gap)) : 0;
     const others = [...document.querySelectorAll(".cvat-team-analytics-page .cvat-team-analytics-table-scroll")]
         .filter((t) => t !== wrap && t.scrollWidth > t.clientWidth + 1)
-        .map((t) => (t.closest("section")?.className || "?").split(" ").filter((c) => c !== "cvat-team-analytics-card").join("."));
-    return { card: card ? Math.round(card.getBoundingClientRect().width * 10) / 10 : null, columns,
+        .map((t) => (t.closest("section")?.className || "?").split(" ")
+            .filter((c) => c !== "cvat-team-analytics-card" && !c.startsWith("cvat-team-analytics-section")).join("."));
+    return { card: card ? Math.round(width * 10) / 10 : null, columns, grid: tracks.length,
         scroll: wrap ? [wrap.scrollWidth, wrap.clientWidth] : null, others };
 })()`;
 
@@ -578,11 +612,15 @@ async function widthSweep(page, org) {
             }
         }
     }
+    // the span is read from the section's 12-column grid: without it the search for changes above finds none
+    const unread = [...seen.entries()].filter(([, m]) => m.grid !== 12 || !m.columns).map(([w, m]) => [w, m.grid, m.columns]);
+    check(!unread.length, `the operations card's span could not be read from a 12-column section grid at `
+        + `${JSON.stringify(unread.slice(0, 10))} (width, grid columns, columns spanned)`);
     const measured = [...seen.entries()].filter(([, m]) => m.card !== null);
     const [narrowW, narrowM] = measured.sort((a, b) => a[1].card - b[1].card)[0];
     const wrong = [...seen.entries()].filter(([, m]) => !m.scroll || m.scroll[0] > m.scroll[1]).map(([w, m]) => [w, m.scroll]);
-    log(`width sweep: ${seen.size} widths from 1024 to 1920 px (every 8 px, every pixel around a change of columns); `
-        + `column changes: ${changes.join('; ') || 'none'}; narrowest operations card ${narrowM.card} px at ${narrowW} px`);
+    log(`width sweep: ${seen.size} widths from 1024 to 1920 px (every 8 px, every pixel around a change of the operations `
+        + `card's span); span changes: ${changes.join('; ') || 'none'}; narrowest operations card ${narrowM.card} px at ${narrowW} px`);
     log(`other cards whose table scrolls sideways (card: widths): ${scrolling.size ? [...scrolling.entries()].map(([n, ws]) => `${n}: ${ws.length} widths, ${Math.min(...ws)}-${Math.max(...ws)} px`).join('; ') : 'none'}`);
     check(!wrong.length, `expected scrollWidth <= clientWidth on the operations wrapper at every width; it scrolls sideways at `
         + `${JSON.stringify(wrong.slice(0, 10))} (width, [scrollWidth, clientWidth])`);
@@ -904,7 +942,8 @@ async function terms(page, keys, org) {
         + `${gates.legacy ? 'legacy' : 'with its Model column'})`);
     const found = await page.evaluate(`${TERMS}.map((t, i) => ({ label: t.textContent.trim(), id: t.getAttribute("aria-describedby"),
         placed: !!${JSON.stringify(places)}[i] && !!t.closest("." + ${JSON.stringify(places)}[i][0]),
-        section: (t.closest("section")?.className || "").split(" ").find((c) => c !== "cvat-team-analytics-card") || "",
+        section: (t.closest("section")?.className || "").split(" ")
+            .find((c) => c !== "cvat-team-analytics-card" && !c.startsWith("cvat-team-analytics-section")) || "",
         titled: (() => { let e = t; const card = t.closest(".cvat-team-analytics-card"); while (e && e !== card?.parentElement) { if (e.hasAttribute("title")) return true; e = e.parentElement; } return false; })() }))`);
     log(`terms on the overview: ${found.map((f) => `${f.label} (${f.section})`).join(', ')}`);
     check(found.length === places.length, `${found.length} terms on the overview, expected ${places.length}`);

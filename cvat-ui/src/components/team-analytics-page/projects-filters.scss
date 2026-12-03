@@ -140,6 +140,11 @@ $filter-value-max-width: 176px; // a selected name, so that both active selector
     flex-wrap: nowrap;
     gap: $grid-unit-size;
     min-width: 0;
+
+    // a narrow window: the two selectors stack rather than shorten their names to nothing
+    @media (width < #{$ta-narrow-window}) {
+        flex-wrap: wrap;
+    }
 }
 
 .cvat-team-analytics-filter {

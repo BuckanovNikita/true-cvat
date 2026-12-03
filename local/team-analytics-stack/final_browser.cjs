@@ -419,11 +419,13 @@ async function annotate(stateFile) {
 // ---------------------------------------------------------------- page
 
 // Elements that stick out of their card horizontally, unless an ancestor inside the card clips or
-// scrolls them; and text cut without an ellipsis.
+// scrolls them; and text cut without an ellipsis. A section's header is judged as a box of its own: the
+// keyboard section's «Полный вид», the trends' two segmented controls and the details' rows switch and search
+// sit there, outside the section's card (section.tsx).
 const OVERFLOW = `(() => {
     const out = [];
     const clips = (e) => ['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(e).overflowX);
-    for (const card of document.querySelectorAll(".cvat-team-analytics-page .cvat-team-analytics-card")) {
+    for (const card of document.querySelectorAll(".cvat-team-analytics-page .cvat-team-analytics-card, .cvat-team-analytics-page .cvat-team-analytics-section-header")) {
         const box = card.getBoundingClientRect();
         for (const e of card.querySelectorAll("*")) {
             const r = e.getBoundingClientRect();
@@ -532,7 +534,7 @@ async function pageChecks(contextFile) {
         check(projectNames.length === 8 && projectNames.every((name) => name.startsWith('Volume project') && name.length > 80),
             `project names on the page ${JSON.stringify(projectNames)}`);
         check(restTexts.some((t) => /^Ещё 92\s+аннотатора не показаны/.test(t)) && restTexts.some((t) => /^Ещё 32\s+проекта не показаны/.test(t)), `remainder lines ${JSON.stringify(restTexts)}`);
-        check(overflow.length === 0, `overflow at 1400 px: ${JSON.stringify(overflow)}`);
+        check(overflow.length === 0, `overflow at 1400 px (cards and section headers): ${JSON.stringify(overflow)}`);
         check(result.volume_height <= result.small_height * 1.5,
             `the overview grew from ${result.small_height} px (1 annotator) to ${result.volume_height} px (100 annotators)`);
         log(`page loads: 100 active annotators, 8 + "Ещё 92 аннотатора не показаны", 8 + "Ещё 32 проекта не показаны"; height ${result.volume_height} px (ta-org-c: ${result.small_height} px); no overflow`);
@@ -603,13 +605,16 @@ async function pageChecks(contextFile) {
         await page.screenshot('final-trends-compare');
         log(`trends: two lines, legend ${JSON.stringify(legend.map((name) => name.slice(0, 24)))}`);
 
-        // narrow window: cards stack, wide tables scroll sideways, nothing overflows
+        // narrow window: cards stack, wide tables scroll sideways, nothing overflows. The overview's cards are
+        // .cvat-team-analytics-cards > section.cvat-team-analytics-section > .cvat-team-analytics-section-body >
+        // .cvat-team-analytics-card (section.tsx); below $ta-narrow-content (600 px) of .cvat-team-analytics-cards
+        // every card takes a row of its own (styles.scss, _tokens.scss), so all of them share one left edge
         await page.send('Emulation.setDeviceMetricsOverride', { width: 400, height: 900, deviceScaleFactor: 1, mobile: false });
         // the trend values tables are folded away; open them, they hold a column per compared line
         await page.evaluate(`document.querySelectorAll("details.cvat-team-analytics-trend-values").forEach((d) => { d.open = true; })`);
         await sleep(2000);
         const narrow = await page.evaluate(`(() => {
-            const cards = [...document.querySelectorAll(".cvat-team-analytics-cards > .cvat-team-analytics-card, .cvat-team-analytics-cards > * > .cvat-team-analytics-card")]
+            const cards = [...document.querySelectorAll(".cvat-team-analytics-cards > .cvat-team-analytics-section > .cvat-team-analytics-section-body > .cvat-team-analytics-card")]
                 .filter((c) => c.getBoundingClientRect().width > 0);
             const lefts = new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left)));
             const tables = [...document.querySelectorAll(".cvat-team-analytics-table-scroll")].map((t) => ({
@@ -619,7 +624,8 @@ async function pageChecks(contextFile) {
             return { cards: cards.length, lefts: [...lefts], tables, page: [Math.round(box.left), Math.round(box.right)],
                 app: document.documentElement.scrollWidth };
         })()`);
-        // CVAT itself (#root, header) stays at least 1024 px wide; the page has to fit the window inside it
+        // CVAT itself (#root, header) stays at least 1024 px wide; the page has to fit the window inside it. The
+        // overflow probe covers the section headers too: there the trends' and the details' controls wrap
         const narrowOverflow = (await page.evaluate(OVERFLOW)).filter((item) => !item.startsWith('page scrolls sideways'));
         await page.screenshot('final-narrow');
         check(narrow.page[0] >= 0 && narrow.page[1] <= 400, `the page at 400 px spans ${JSON.stringify(narrow.page)}`);
@@ -628,7 +634,7 @@ async function pageChecks(contextFile) {
             && narrow.tables.some((t) => t.scrolls), `tables at 400 px: ${JSON.stringify(narrow.tables)}`);
         check(narrowOverflow.length === 0, `overflow at 400 px: ${JSON.stringify(narrowOverflow)}`);
         log(`narrow window (400 px): page within the window, ${narrow.cards} cards in one column, `
-            + `${narrow.tables.filter((t) => t.scrolls).length}/${narrow.tables.length} tables scroll sideways, nothing out of its card `
+            + `${narrow.tables.filter((t) => t.scrolls).length}/${narrow.tables.length} tables scroll sideways, nothing out of its card or section header `
             + `(CVAT's own header keeps the app ${narrow.app} px wide)`);
     } finally {
         await browser?.close();

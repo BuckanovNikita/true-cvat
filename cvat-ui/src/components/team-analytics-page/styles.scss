@@ -11,7 +11,7 @@
 .cvat-team-analytics-page {
     height: 100%;
     overflow: auto;
-    padding: $ta-gap $grid-unit-size * 4 $ta-section-gap;
+    padding: $ta-gap $ta-page-padding-x $ta-section-gap;
     color: $ta-text;
 
     // CVAT keeps the app at least 1024 px wide (#root, header); in a narrower window the page
@@ -24,6 +24,15 @@
     // antd's secondary text takes the page's muted grey
     .ant-typography.ant-typography-secondary {
         color: $ta-text-muted;
+    }
+}
+
+// A narrow window: the page's frame tightens. The page header, the filter row and the strip are outside the cards'
+// container, so the window decides for them too (the freshness stamp, the range, the selectors, the trays).
+@media (width < #{$ta-narrow-window}) {
+    .cvat-team-analytics-page {
+        padding-right: $ta-page-padding-x-narrow;
+        padding-left: $ta-page-padding-x-narrow;
     }
 }
 
@@ -66,6 +75,11 @@
     font-size: $ta-font-sm;
     line-height: $ta-line-sm;
     white-space: nowrap;
+
+    // a narrow window: the stamp wraps rather than pass the page's edge
+    @media (width < #{$ta-narrow-window}) {
+        white-space: normal;
+    }
 }
 
 // --- filter row: period, range, shapes, the Project and Annotator selectors; every control 32px ---------------------
@@ -112,6 +126,11 @@
         height: $ta-line-md;
         margin-right: $grid-unit-size * 0.5;
         background: $ta-control-border;
+
+        // a narrow window: the range starts a line of its own, with no divider at its left
+        @media (width < #{$ta-narrow-window}) {
+            display: none;
+        }
     }
 }
 
@@ -365,7 +384,7 @@
     }
 }
 
-// narrower than $ta-wide-content (1160px) of content (CVAT's 1024px window leaves 960px): four tiles in a row, the
+// narrower than $ta-wide-content (1192px) of content (CVAT's 1024px window leaves 960px): four tiles in a row, the
 // day chart under them; split 4 and operations 8, creation methods under them; projects and annotators side by side
 .cvat-team-analytics-section-summary .cvat-team-analytics-headline {
     grid-column: span 3;
@@ -395,7 +414,7 @@ $ta-two-line-header: 2 * $ta-line-md + $ta-line-sm;
     grid-column: span 6;
 }
 
-// $ta-wide-content (1160px) of content and wider: tiles 2 x 2 at the left, of one height, the day chart beside
+// $ta-wide-content (1192px) of content and wider: tiles 2 x 2 at the left, of one height, the day chart beside
 // them over both rows; split 3, operations 5, creation methods 4
 @container ta-cards (width >= #{$ta-wide-content}) {
     .cvat-team-analytics-section-summary .cvat-team-analytics-section-body {
@@ -432,6 +451,46 @@ $ta-two-line-header: 2 * $ta-line-md + $ta-line-sm;
     .cvat-team-analytics-card-header {
         align-content: start;
         min-height: $ta-two-line-header;
+    }
+}
+
+// narrower than $ta-medium-content (900px) of content: the tiles two per row; the day chart, split, operations,
+// creation methods, projects and annotators each on a row of its own, so the split's header needs no room for the
+// two title lines of a narrow card
+@container ta-cards (width < #{$ta-medium-content}) {
+    .cvat-team-analytics-section-summary .cvat-team-analytics-headline {
+        grid-column: span 6;
+    }
+
+    .cvat-team-analytics-section-time .cvat-team-analytics-split,
+    .cvat-team-analytics-section-time .cvat-team-analytics-operations,
+    .cvat-team-analytics-section-people .cvat-team-analytics-working-time-by-project,
+    .cvat-team-analytics-section-people .cvat-team-analytics-working-time-by-annotator {
+        grid-column: span 12;
+    }
+
+    .cvat-team-analytics-section-time .cvat-team-analytics-split .cvat-team-analytics-card-header,
+    .cvat-team-analytics-section-time .cvat-team-analytics-operations .cvat-team-analytics-card-header {
+        min-height: 0;
+    }
+}
+
+// narrower than $ta-narrow-content (600px): one column, every card on a row of its own (the cards' own padding
+// tightens under the card anatomy)
+@container ta-cards (width < #{$ta-narrow-content}) {
+    .cvat-team-analytics-section-summary .cvat-team-analytics-headline {
+        grid-column: span 12;
+    }
+
+    // a section's actions go under its heading, from its left edge
+    .cvat-team-analytics-section-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .cvat-team-analytics-section-heading {
+        flex: none;
+        align-self: stretch;
     }
 }
 
@@ -490,6 +549,18 @@ $ta-two-line-header: 2 * $ta-line-md + $ta-line-sm;
 
 .cvat-team-analytics-footnote {
     @include ta-footnote;
+}
+
+// a narrow overview: every card of it, the held-back trends card too, keeps 16px of padding
+@container ta-cards (width < #{$ta-narrow-content}) {
+    .cvat-team-analytics-card {
+        padding: $ta-card-padding-narrow;
+    }
+
+    .cvat-team-analytics-card.cvat-team-analytics-trends-pending {
+        padding-right: $ta-card-padding-narrow;
+        padding-left: $ta-card-padding-narrow;
+    }
 }
 
 .cvat-team-analytics-swatch {
@@ -695,6 +766,62 @@ $time-scale-width: 44px;
 
     &:last-child {
         justify-content: flex-end;
+    }
+}
+
+// A narrow day chart. Its labels («16 нояб.», one word) and the values over its bars need room: where a slot is
+// narrower than a label, the first and the last label keep inside the plot as on a dense chart; where seven labels no
+// longer fit, every other one is hidden, counted back from the last bar (today); where a value no longer fits its slot,
+// only the bar's hover text gives it. The overview's chart by the overview's width, the full view's (no padding of
+// its own, up to 31 values) by the window's.
+$time-narrow-content: 480px;
+$time-narrow-window: $time-narrow-content + 2 * $ta-page-padding-x;
+$time-medium-window: $ta-medium-content + 2 * $ta-page-padding-x;
+
+@mixin ta-day-axis-ends {
+    .cvat-team-analytics-time-axis > div {
+        &:first-child {
+            justify-content: flex-start;
+        }
+
+        &:last-child {
+            justify-content: flex-end;
+        }
+    }
+}
+
+// no values over the bars of a chart with more than `$bars` bars
+@mixin ta-day-values-up-to($bars) {
+    .cvat-team-analytics-time-bars:has(> .cvat-team-analytics-time-bar:nth-child(#{$bars + 1}))
+    .cvat-team-analytics-time-value {
+        display: none;
+    }
+}
+
+@mixin ta-day-chart-sparse {
+    @include ta-day-axis-ends;
+    @include ta-day-values-up-to(7);
+
+    .cvat-team-analytics-time-axis > div:nth-last-child(2n of :has(> .cvat-team-analytics-time-label))
+    > .cvat-team-analytics-time-label {
+        display: none;
+    }
+}
+
+@container ta-cards (width < #{$time-narrow-content}) {
+    @include ta-day-chart-sparse;
+}
+
+@media (width < #{$time-medium-window}) {
+    .cvat-team-analytics-full {
+        @include ta-day-axis-ends;
+        @include ta-day-values-up-to(14);
+    }
+}
+
+@media (width < #{$time-narrow-window}) {
+    .cvat-team-analytics-full {
+        @include ta-day-chart-sparse;
     }
 }
 

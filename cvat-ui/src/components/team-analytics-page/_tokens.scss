@@ -69,6 +69,18 @@ $ta-swatch-size: 12px;
 // third of the row, so the threshold sits between the two; a 1024px window (960px) stays narrow.
 $ta-wide-content: 1192px;
 
+// Narrower windows. CVAT keeps the app at least 1024px wide, but the page fits the window (styles.scss), so a phone
+// or a split screen shows it at its own width. Below $ta-medium-content of .cvat-team-analytics-cards the tiles go two
+// per row and every other card of the summary, time and people sections takes a row of its own; below
+// $ta-narrow-content every card does. The page's and the full view's own frame tighten below $ta-narrow-window of
+// window (a media query: they are outside the cards' container).
+$ta-medium-content: 900px;
+$ta-narrow-content: 600px;
+$ta-narrow-window: 600px;
+$ta-page-padding-x: $grid-unit-size * 4;
+$ta-page-padding-x-narrow: $ta-gap;
+$ta-card-padding-narrow: $ta-gap;
+
 // --- mixins ---------------------------------------------------------------------------------------------------------
 
 @mixin ta-focus-ring {
@@ -130,6 +142,14 @@ $ta-wide-content: 1192px;
     padding: $ta-tray-padding;
     border-radius: $ta-radius;
     background: $ta-fill-soft;
+
+    // a narrow window: a tray wider than its row wraps its buttons instead of pushing the page
+    @media (width < #{$ta-narrow-window}) {
+        flex-wrap: wrap;
+        max-width: 100%;
+        height: auto;
+        min-height: $ta-control-height;
+    }
 }
 
 @mixin ta-tray-button {
