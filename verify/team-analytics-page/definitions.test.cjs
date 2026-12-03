@@ -103,11 +103,12 @@ async function opened(search, check) {
 
 const terms = (container) => [...container.querySelectorAll('.cvat-team-analytics-term')];
 
-// the card or table a term is in, by its first cvat-team-analytics-* class
+// the card or table a term is in, by its first cvat-team-analytics-* class that is not a card's or a section's
+// shared one (a section of the page holding a single card carries that card's class)
 function placeOf(term) {
     const card = term.closest('section, .cvat-team-analytics-details');
     const name = [...card.classList].find((value) => value.startsWith('cvat-team-analytics-') &&
-        value !== 'cvat-team-analytics-card');
+        !value.startsWith('cvat-team-analytics-card') && !value.startsWith('cvat-team-analytics-section'));
     return name.replace('cvat-team-analytics-', '');
 }
 

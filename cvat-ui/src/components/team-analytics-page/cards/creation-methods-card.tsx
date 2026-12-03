@@ -5,7 +5,6 @@
 import '../creation-methods.scss';
 
 import React from 'react';
-import Text from 'antd/lib/typography/Text';
 
 import { CreationMethods, SavedBoxes } from '../service';
 import {
@@ -16,6 +15,7 @@ import { METHOD_NAMES, MODEL_COLOR, MODEL_NAME } from '../creation-methods';
 import { OPERATION_LOOKS } from '../operations';
 import { shapeWording } from '../shapes';
 import { FullViewButton } from '../full-view-button';
+import { CardHeader } from '../card-header';
 import { Term } from '../definitions';
 
 interface Props {
@@ -42,7 +42,8 @@ function modelNote(things: string, technicalAccounts: number): string {
 
 // How objects are created: drawn, pasted and propagated, each with a bar, its count, share and average time,
 // then the three together with the Creation operation's average. Model, when the response has it, is a fourth
-// row with a count and a share and no time, outside the three's total, with a note on what it counts.
+// row with a count and a share and no time, outside the three's total, with a note on what it counts. The notes
+// close the card as its footnote. A bar is linear in the count; a count of zero draws none.
 function CreationMethodsCard({
     methods, legacy = false, savedBoxes, onFullView,
 }: Props): JSX.Element {
@@ -50,19 +51,21 @@ function CreationMethodsCard({
     const { model } = methods;
     const boxes = savedBoxes ? formatCount(savedBoxes.boxes) : '';
     const largest = Math.max(1, ...methods.rows.map((row) => row.objects), model?.objects ?? 0);
+    // a legacy period: saved boxes are the one box figure it has
+    const legacyBoxes = legacy ? savedBoxes : undefined;
     return (
         <section className='cvat-team-analytics-card cvat-team-analytics-creation-methods'>
-            <div className='cvat-team-analytics-card-header'>
-                <Text strong>{wording.howCreated}</Text>
-                <FullViewButton onClick={onFullView} />
-            </div>
-            <Text type='secondary'>Каждый способ создания считается отдельно</Text>
+            <CardHeader
+                title={wording.howCreated}
+                subtitle='Каждый способ создания считается отдельно'
+                action={<FullViewButton onClick={onFullView} />}
+            />
             <div className='cvat-team-analytics-table-scroll'>
-                <table className='cvat-team-analytics-table'>
+                <table className='cvat-team-analytics-table cvat-team-analytics-methods-table'>
                     <thead>
                         <tr>
                             <th>Способ</th>
-                            <th aria-hidden='true' />
+                            <th aria-hidden='true' className='cvat-team-analytics-method-bar-cell' />
                             <th>{wording.column}</th>
                             <th>Доля</th>
                             <th><Term name='time_per_operation'>Ср. время</Term></th>
@@ -77,6 +80,7 @@ function CreationMethodsCard({
                                     <td className='cvat-team-analytics-method-bar-cell'>
                                         <span
                                             className='cvat-team-analytics-method-bar'
+                                            hidden={row.objects <= 0}
                                             style={{
                                                 width: `${(row.objects / largest) * 100}%`,
                                                 background: OPERATION_LOOKS.creation.color,
@@ -100,6 +104,7 @@ function CreationMethodsCard({
                                 <td className='cvat-team-analytics-method-bar-cell'>
                                     <span
                                         className='cvat-team-analytics-method-bar'
+                                        hidden={model.objects <= 0}
                                         style={{
                                             width: `${(model.objects / largest) * 100}%`, background: MODEL_COLOR,
                                         }}
@@ -123,19 +128,23 @@ function CreationMethodsCard({
                     </tbody>
                 </table>
             </div>
-            {model ? (
-                <Text type='secondary' className='cvat-team-analytics-methods-note'>
-                    {modelNote(wording.things, methods.technical_accounts ?? 0)}
-                </Text>
-            ) : null}
-            {legacy && savedBoxes ? (
-                <Text type='secondary' className='cvat-team-analytics-saved-boxes-note'>
-                    {plural(savedBoxes.boxes, [
-                        `В этом периоде сохранён ${boxes}${NBSP}однокадровый бокс, все способы вместе.`,
-                        `В этом периоде сохранено ${boxes}${NBSP}однокадровых бокса, все способы вместе.`,
-                        `В этом периоде сохранено ${boxes}${NBSP}однокадровых боксов, все способы вместе.`,
-                    ])}
-                </Text>
+            {model || legacyBoxes ? (
+                <div className='cvat-team-analytics-footnote cvat-team-analytics-methods-footnote'>
+                    {model ? (
+                        <span className='cvat-team-analytics-methods-note'>
+                            {modelNote(wording.things, methods.technical_accounts ?? 0)}
+                        </span>
+                    ) : null}
+                    {legacyBoxes ? (
+                        <span className='cvat-team-analytics-saved-boxes-note'>
+                            {plural(legacyBoxes.boxes, [
+                                `В этом периоде сохранён ${boxes}${NBSP}однокадровый бокс, все способы вместе.`,
+                                `В этом периоде сохранено ${boxes}${NBSP}однокадровых бокса, все способы вместе.`,
+                                `В этом периоде сохранено ${boxes}${NBSP}однокадровых боксов, все способы вместе.`,
+                            ])}
+                        </span>
+                    ) : null}
+                </div>
             ) : null}
         </section>
     );

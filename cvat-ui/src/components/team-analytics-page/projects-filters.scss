@@ -2,76 +2,91 @@
 //
 // SPDX-License-Identifier: MIT
 
-// Working time by project and by annotator (clickable rows, legend, rest line) and the filter chips.
+// Working time by project and by annotator (clickable rows, legend, rest line) and the Project and Annotator
+// selectors of the filter row.
 
-@import 'base';
+@import 'tokens';
 
-// the period beside the card's title stays on one line: where the card is narrow the title wraps, not both
-.cvat-team-analytics-breakdown-period {
-    white-space: nowrap;
-}
+$breakdown-row-padding-x: $grid-unit-size; // a row's fill reaches this far past the card's text edges
+$breakdown-bar-height: 10px;
 
+// the operation legend: one quiet 12px row under the header
 .cvat-team-analytics-breakdown-legend {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: $grid-unit-size * 0.5 $grid-unit-size * 2;
-    margin-bottom: $grid-unit-size;
-    font-size: 12px;
-}
-
-// the split's colours, wrapping inside the card on a narrow window
-.cvat-team-analytics-breakdown-legend-items {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $grid-unit-size * 0.75 $grid-unit-size * 1.75;
-    min-width: 0;
+    gap: 4px $ta-cell-padding-x;
+    margin-bottom: $ta-header-gap;
+    color: $ta-text-muted;
+    font-size: $ta-font-xs;
+    line-height: $ta-line-xs;
 }
 
 .cvat-team-analytics-breakdown-legend-item {
     display: inline-flex;
     align-items: center;
-    gap: $grid-unit-size * 0.75;
+    gap: 6px;
+    white-space: nowrap;
 }
 
 .cvat-team-analytics-breakdown-legend-swatch {
     flex: none;
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
+    width: $ta-swatch-size * 0.75;
+    height: $ta-swatch-size * 0.75;
+    border-radius: 2px;
 }
 
+// a row: the name at the left and the hours at the right on one line, the split bar under them; its hover and
+// selected fill reaches a little past the card's text edges, so the text lines up with the header
 button.cvat-team-analytics-breakdown-row {
     display: grid;
+    flex: none;
     grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: $grid-unit-size;
-    width: 100%;
+    column-gap: $ta-cell-padding-x;
+    box-sizing: border-box;
+    width: calc(100% + #{2 * $breakdown-row-padding-x});
     min-width: 0;
-    margin: 0 0 $grid-unit-size * 0.5;
-    padding: $grid-unit-size * 0.5 $grid-unit-size;
+    margin: 0 (-$breakdown-row-padding-x);
+    padding: 4px $breakdown-row-padding-x;
     border: 0;
-    border-radius: $border-radius-base;
+    border-radius: $ta-radius-inner;
     background: transparent;
-    color: inherit;
+    color: $ta-text;
     font: inherit;
+    font-size: $ta-font-md;
+    line-height: $ta-line-md;
     text-align: left;
     cursor: pointer;
 
+    & + & {
+        margin-top: $grid-unit-size;
+    }
+
     &:hover,
     &:focus-visible {
-        background: $background-color-2;
+        background: $ta-fill-soft;
+    }
+
+    &:focus-visible {
+        @include ta-focus-ring;
+
+        outline-offset: 0;
     }
 
     &.cvat-team-analytics-selected {
-        background: $background-color-2;
-        font-weight: 600;
+        background: $ta-fill-soft;
+        font-weight: $ta-weight-strong;
+    }
+
+    > .cvat-team-analytics-value {
+        text-align: right;
     }
 
     // a bar split by operation, as in the full view: parts side by side with a gap, no track
     > .cvat-team-analytics-bar {
         display: block;
-        height: 16px;
+        height: $breakdown-bar-height;
+        margin-top: 4px;
         border-radius: 0;
         background: transparent;
 
@@ -79,7 +94,7 @@ button.cvat-team-analytics-breakdown-row {
             display: flex;
             gap: 2px;
             overflow: hidden;
-            border-radius: 0 4px 4px 0;
+            border-radius: 0 2px 2px 0;
             background: transparent;
         }
     }
@@ -89,39 +104,57 @@ button.cvat-team-analytics-breakdown-row {
     }
 }
 
+// the rows not shown: pinned to the card's bottom under a hairline; «Показать все N в полном виде» follows it
 .cvat-team-analytics-rest {
+    @include ta-footnote;
+
     display: flex;
     justify-content: space-between;
-    gap: $grid-unit-size;
-    margin-top: $grid-unit-size * 0.5;
-    padding: $grid-unit-size $grid-unit-size 0;
-    border-top: 1px solid $border-color-1;
+    gap: $ta-cell-padding-x;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-md;
+
+    > .cvat-team-analytics-value {
+        flex: none;
+        color: $ta-text;
+        font-size: $ta-font-md;
+    }
 }
 
-// The Project and Annotator selectors of the filter row (filter-select.tsx): a 36px bordered box (border
-// included, as every control of the row) holding the dropdown button and, for an active filter, the clear button.
+.cvat-team-analytics-working-time-by-project > .cvat-team-analytics-show-all,
+.cvat-team-analytics-working-time-by-annotator > .cvat-team-analytics-show-all {
+    align-self: flex-start;
+    margin-top: 4px;
+}
+
+// The Project and Annotator selectors of the filter row (filter-select.tsx): a bordered box (border included, as
+// every control of the row) holding the dropdown button and, for an active filter, the clear button. The pair
+// stays on the row's first line while it has the room of two unfiltered selectors; a long selected name is then
+// shortened rather than moving both to a line of their own.
+$filter-chips-basis: 432px;
+$filter-value-max-width: 176px; // a selected name, so that both active selectors fit the 1280px row
+
 .cvat-team-analytics-filter-chips {
     display: flex;
-    flex-wrap: wrap;
+    flex: 1 1 $filter-chips-basis;
+    flex-wrap: nowrap;
     gap: $grid-unit-size;
+    min-width: 0;
 }
 
 .cvat-team-analytics-filter {
+    @include ta-control;
+
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: $grid-unit-size * 0.5;
-    box-sizing: border-box;
+    gap: 2px;
     max-width: 100%;
     min-width: 0;
-    height: 36px;
-    padding: 0 $grid-unit-size * 0.25 0 0;
-    border: 1px solid #c4c4c4;
-    border-radius: $border-radius-base;
-    background: $background-color-1;
+    padding: 0 3px 0 0;
 
     &.cvat-team-analytics-filter-active {
-        border-color: $text-color;
+        border-color: $ta-text;
     }
 }
 
@@ -131,43 +164,64 @@ button.cvat-team-analytics-breakdown-row {
     gap: $grid-unit-size;
     min-width: 0;
     height: 100%;
-    padding: 0 $grid-unit-size * 0.75 0 $grid-unit-size * 1.75;
+    padding: 0 $grid-unit-size 0 $ta-cell-padding-x;
     border: 0;
-    border-radius: $border-radius-base;
+    border-radius: $ta-radius;
     background: transparent;
-    color: $text-color;
+    color: $ta-text;
     font: inherit;
     cursor: pointer;
+
+    &:hover .cvat-team-analytics-filter-arrow {
+        color: $ta-data;
+    }
+
+    &:focus-visible {
+        @include ta-focus-ring;
+    }
 }
 
 .cvat-team-analytics-filter-arrow {
     flex: none;
-    color: $text-color-secondary;
-    font-size: 10px;
+    color: $ta-text-faint;
+    font-size: $ta-font-xs;
 }
 
 .cvat-team-analytics-filter-label {
     flex: none;
-    color: $text-color-secondary;
+    color: $ta-text-muted;
 }
 
 .cvat-team-analytics-filter-value {
     min-width: 0;
-    max-width: 230px;
+    max-width: $filter-value-max-width;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 600;
+    font-weight: $ta-weight-strong;
 }
 
 .cvat-team-analytics-filter-clear {
     flex: none;
-    width: $grid-unit-size * 3.5;
-    height: $grid-unit-size * 3.5;
+    width: $ta-tray-button-height - 4px;
+    height: $ta-tray-button-height - 4px;
+    padding: 0;
     border: 0;
-    border-radius: $border-radius-base;
-    background: $background-color-2;
+    border-radius: $ta-radius-inner;
+    background: $ta-fill-soft;
+    color: $ta-text-muted;
+    font: inherit;
+    font-size: $ta-font-md;
+    line-height: $ta-tray-button-height - 4px;
     cursor: pointer;
+
+    &:hover {
+        color: $ta-data;
+    }
+
+    &:focus-visible {
+        @include ta-focus-ring;
+    }
 }
 
 // the dropdown under a selector, over the cards
@@ -178,16 +232,19 @@ button.cvat-team-analytics-breakdown-row {
     left: -1px;
     display: flex;
     flex-direction: column;
-    gap: $grid-unit-size * 0.5;
+    gap: 4px;
     box-sizing: border-box;
     width: max-content;
     min-width: max(100%, 260px);
     max-width: min(360px, 90vw);
-    padding: $grid-unit-size * 0.75;
-    border: 1px solid #d9d9d9;
-    border-radius: $border-radius-base;
-    background: $background-color-1;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 12%);
+    padding: 6px;
+    border: 1px solid $ta-line;
+    border-radius: $ta-radius;
+    background: $ta-surface;
+    box-shadow: $ta-popup-shadow;
+    color: $ta-text;
+    font-size: $ta-font-md;
+    line-height: $ta-line-md;
 
     // near the right edge of the page the popup opens from the box's right edge (filter-select.tsx, placePopup)
     &.cvat-team-analytics-filter-popup-right {
@@ -197,13 +254,14 @@ button.cvat-team-analytics-breakdown-row {
 }
 
 .cvat-team-analytics-filter-search {
-    box-sizing: border-box;
+    @include ta-control;
+
     width: 100%;
-    height: 32px;
     padding: 0 $grid-unit-size;
-    border: 1px solid #c4c4c4;
-    border-radius: $border-radius-base;
-    font: inherit;
+
+    &::placeholder {
+        color: $ta-text-faint;
+    }
 }
 
 .cvat-team-analytics-filter-options {
@@ -216,24 +274,26 @@ button.cvat-team-analytics-breakdown-row {
 
 .cvat-team-analytics-filter-option {
     overflow: hidden;
-    padding: $grid-unit-size * 0.625 $grid-unit-size;
-    border-radius: $border-radius-base;
+    padding: 5px $grid-unit-size;
+    border-radius: $ta-radius-inner;
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
 
     &[aria-selected='true'] {
-        font-weight: 600;
+        font-weight: $ta-weight-strong;
     }
 }
 
 .cvat-team-analytics-filter-option-active {
-    background: $background-color-2;
+    background: $ta-fill-soft;
 }
 
 .cvat-team-analytics-filter-status {
     padding: 0 $grid-unit-size;
-    color: $text-color-secondary;
+    color: $ta-text-muted;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-sm;
 
     &:empty {
         display: none;

@@ -142,6 +142,47 @@ test('ten rows a page: which rows are shown, with previous and next', () => {
     assert.doesNotMatch(card(), />Назад</);
 });
 
+function sectionOf(html) {
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    return root.querySelector('section');
+}
+
+test('the section header carries the description, the rows switch and the search', () => {
+    const section = sectionOf(card());
+    assert.equal(section.id, 'cvat-team-analytics-section-details');
+    const header = section.querySelector('.cvat-team-analytics-section-header');
+    assert.equal(header.querySelector('h2').textContent, 'Подробности');
+    assert.equal(header.querySelector('.cvat-team-analytics-section-description').textContent,
+        'Отсортировано по рабочему времени');
+    const actions = header.querySelector('.cvat-team-analytics-section-actions');
+    assert.deepEqual([...actions.querySelectorAll('[role="group"] button')].map((button) => button.textContent),
+        ['Аннотаторы', 'Проекты']);
+    assert.equal(actions.querySelector('input[type="search"]').getAttribute('placeholder'), 'Найти аннотатора');
+    // the card under the header has no header of its own
+    assert.equal(!!section.querySelector('.cvat-team-analytics-card .cvat-team-analytics-section-actions, ' +
+        '.cvat-team-analytics-card h2'), false);
+});
+
+test('while a new page of details loads the section is dimmed and busy', () => {
+    const idle = sectionOf(card());
+    assert.equal(idle.classList.contains('cvat-team-analytics-pending'), false);
+    assert.equal(idle.getAttribute('aria-busy'), 'false');
+    const busy = sectionOf(card({ pending: true }));
+    assert.equal(busy.classList.contains('cvat-team-analytics-details'), true);
+    assert.equal(busy.classList.contains('cvat-team-analytics-pending'), true);
+    assert.equal(busy.getAttribute('aria-busy'), 'true');
+});
+
+test('before the first answer there is no blank card under the header', () => {
+    const waiting = sectionOf(card({ details: null }));
+    assert.equal(!!waiting.querySelector('.cvat-team-analytics-section-header'), true);
+    assert.equal(!!waiting.querySelector('.cvat-team-analytics-card'), false);
+    // a first answer that failed says so in the card
+    const failed = sectionOf(card({ details: null, failed: true }));
+    assert.equal(failed.querySelector('.cvat-team-analytics-card').textContent, 'Не удалось загрузить подробности.');
+});
+
 test('a search with no rows says so; an empty period says there was no work', () => {
     assert.match(text(card({ details: details({ total: 0, rows: [] }), search: 'zed' })), /По этому запросу ничего не найдено\./);
     assert.match(text(card({ details: details({ total: 0, rows: [] }) })), /В этом периоде нет работы в заданиях/);

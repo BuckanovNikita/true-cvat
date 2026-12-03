@@ -165,3 +165,19 @@ test('in a legacy period a row without operation parts is drawn the same way', (
     });
     assertUnsplit(bars(card(html, 'annotator'), 'annotator')[0], 'alice: 2,0\u00a0ч, без разбивки по операциям');
 });
+
+test('a card without rows has no legend, only its empty state', () => {
+    const empty = {
+        ...overview(),
+        by_annotator: { rows: [], rest: { count: 0, working_time_ms: 0 } },
+        by_project: { rows: [], rest: { count: 0, working_time_ms: 0 } },
+    };
+    const html = render(View, { organization: 'team-org', state: { kind: 'ready', overview: empty } });
+    for (const kind of ['annotator', 'project']) {
+        const section = card(html, kind);
+        assert.deepEqual(legend(section), [], `${kind}: no legend`);
+        assert.equal(!!section.querySelector('.cvat-team-analytics-breakdown-legend'), false, `${kind}: no legend row`);
+        assert.equal(section.querySelector('.cvat-team-analytics-empty').textContent,
+            'В этом периоде нет работы в заданиях');
+    }
+});

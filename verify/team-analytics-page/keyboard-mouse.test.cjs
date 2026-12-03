@@ -186,6 +186,28 @@ test('in a legacy period the split is not recorded, alignment still mouse only',
     assert.deepEqual(cells, ['Не записано', 'Только мышью', 'Не записано', 'Не записано']);
 });
 
+test('alignment fills its mouse-only track only when it has objects', () => {
+    const track = (operations) => {
+        const root = document.createElement('div');
+        root.innerHTML = render(View, ready({ operations }));
+        const cell = [...root.querySelectorAll('.cvat-team-analytics-input-split')]
+            .find((element) => element.textContent.startsWith('Подгонка, начато: '));
+        assert.ok(cell, 'the alignment row is shown');
+        return {
+            filled: cell.querySelector('.cvat-team-analytics-input-split-bar').children.length > 0,
+            text: cell.querySelector('.cvat-team-analytics-input-split-text').textContent,
+        };
+    };
+    assert.deepEqual(track(OPERATIONS), { filled: true, text: 'Только мышью' });
+    // no alignment in the period: the empty track, as the rows with nothing recorded have
+    const none = {
+        ...OPERATIONS,
+        rows: OPERATIONS.rows.map((row) => (row.operation === 'alignment' ?
+            { ...row, objects: 0, timed_objects: 0, mouse_objects: 0, time_ms: 0 } : row)),
+    };
+    assert.deepEqual(track(none), { filled: false, text: 'Только мышью' });
+});
+
 test('the mounted page labels hotkeys from the viewer\'s keymap in the store', async () => {
     const answer = { body: { by_annotator: { rows: [] }, operations: OPERATIONS, input: INPUT } };
     const { request } = suppliedService((url) => (url.includes('/status') ? { body: {} } : answer));

@@ -108,6 +108,20 @@ test('each part of the bar is as wide as its time and names itself on hover', ()
     assert.doesNotMatch(html, /cvat-team-analytics-split-part"[^>]*>5%<\/div>/);
 });
 
+test('a part with no time is not drawn in the bar, but the legend still names it with its time and share', () => {
+    const root = document.createElement('div');
+    root.innerHTML = render(View, ready(OPERATIONS));
+    const card = root.querySelector('.cvat-team-analytics-split');
+    const parts = [...card.querySelectorAll('.cvat-team-analytics-split-part')];
+    // class change has no time in this period
+    assert.deepEqual(parts.map((part) => part.hidden), [false, false, true, false, false]);
+    assert.match(parts[2].getAttribute('title'), /^Смена класса: /);
+    // name, time, share (after the swatch)
+    const item = card.querySelectorAll('.cvat-team-analytics-split-legend-item')[2];
+    assert.deepEqual([...item.children].slice(1).map((cell) => cell.textContent.replace(/\u00a0/g, ' ')),
+        ['Смена класса', '0,0 ч', '0%']);
+});
+
 // the header row and each operation's row of figures (the hotkey / mouse rows below them left out)
 function tableRows(html) {
     const card = html.match(/<section[^>]*cvat-team-analytics-operations[^>]*>(.*?)<\/section>/);

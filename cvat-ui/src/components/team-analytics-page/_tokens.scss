@@ -1,0 +1,290 @@
+// Copyright (C) CVAT.ai Corporation
+//
+// SPDX-License-Identifier: MIT
+
+// The Team Analytics page's design tokens: variables and mixins; every page stylesheet starts with
+// `@import 'tokens';`. CVAT's own `base` (upstream's) comes with it, and with it base's own few rules, as each
+// stylesheet's `@import 'base';` brought them before.
+
+@import 'base';
+
+// --- colour -------------------------------------------------------------------------------------------------------
+
+$ta-text: $text-color;
+$ta-text-muted: #6b6b6b; // subtitles, table heads, notes, antd's secondary text inside the page
+$ta-text-faint: #8c8c8c; // axis ticks
+$ta-line: #e4e4e4; // card and table rules
+$ta-line-soft: $border-color-1; // tracks, gridlines
+$ta-control-border: #c4c4c4; // the one border of every control
+$ta-surface: $background-color-1;
+$ta-fill-soft: $background-color-2; // trays, hover, selected
+$ta-data: #2a78d6; // the one data blue: day bars, hotkey bars, links, focus
+$ta-data-soft: #e8f1fc;
+$ta-neutral-mark: #c9c8c2; // mouse, model, other
+$ta-warning-line: #faad14; // notice roles: warning, info, error
+$ta-warning-fill: #fffbe6;
+$ta-info-line: #9cc3ee;
+$ta-info-fill: #eaf3fd;
+$ta-error-text: #a8071a;
+$ta-error-line: #ffccc7;
+$ta-error-fill: #fff2f0;
+$ta-raised-shadow: 0 1px 2px rgba(0, 0, 0, 15%); // the lift of a pressed button in a tray
+$ta-popup-shadow: 0 6px 16px rgba(0, 0, 0, 12%); // a dropdown over the cards
+
+// --- type: six sizes, two weights ------------------------------------------------------------------------------------
+
+$ta-font-xs: 12px; // axes, table heads, footnotes, kbd
+$ta-font-sm: 13px; // subtitles, hints, labels, quiet actions
+$ta-font-md: 14px; // body, card titles, table cells
+$ta-font-lg: 16px; // section titles
+$ta-font-xl: 20px; // page title, keyboard figures, full-view title
+$ta-font-figure: 28px; // headline figures
+$ta-weight-regular: 400;
+$ta-weight-strong: 600;
+$ta-line-xs: 18px; // line heights that go with the sizes above
+$ta-line-sm: 18px;
+$ta-line-md: 22px;
+$ta-line-lg: 24px;
+$ta-line-xl: 28px;
+$ta-line-figure: 34px;
+
+// --- size and space -------------------------------------------------------------------------------------------------
+
+$ta-control-height: 32px; // every button, input, select and segmented tray
+$ta-tray-padding: 2px;
+$ta-tray-button-height: $ta-control-height - 2 * $ta-tray-padding;
+$ta-radius: $border-radius-base;
+$ta-radius-inner: 6px; // buttons inside a tray
+$ta-card-padding: 20px;
+$ta-gap: 16px; // between cards
+$ta-section-gap: 32px; // between sections
+$ta-header-gap: 12px; // under a card header and a section header
+$ta-cell-padding-y: 8px; // table rows
+$ta-cell-padding-x: 12px;
+$ta-bar-max-width: 56px; // a bar of a chart is never wider than this
+$ta-swatch-size: 12px;
+
+// The overview's wide layout from this width of .cvat-team-analytics-cards. A 1280px window leaves 1201px with a
+// 15px scrollbar and 1199px with a 17px one, and the creation-methods table needs about 1190px of cards to fit its
+// third of the row, so the threshold sits between the two; a 1024px window (960px) stays narrow.
+$ta-wide-content: 1192px;
+
+// --- mixins ---------------------------------------------------------------------------------------------------------
+
+@mixin ta-focus-ring {
+    outline: 2px solid $ta-data;
+    outline-offset: 2px;
+}
+
+@mixin ta-card-title {
+    color: $ta-text;
+    font-size: $ta-font-md;
+    font-weight: $ta-weight-strong;
+    line-height: $ta-line-md;
+}
+
+@mixin ta-card-subtitle {
+    color: $ta-text-muted;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-sm;
+}
+
+// The last child of a card: 12px muted text under a hairline, pinned to the card bottom. The card's leftover
+// height goes above it; the first 12px of its own box keep it clear of the content when there is none.
+@mixin ta-footnote {
+    display: block;
+    margin-top: auto;
+    padding-top: $ta-header-gap + 1px + $ta-cell-padding-y;
+    background-image: linear-gradient($ta-line, $ta-line);
+    background-repeat: no-repeat;
+    background-position: 0 $ta-header-gap;
+    background-size: 100% 1px;
+    color: $ta-text-muted;
+    font-size: $ta-font-xs;
+    line-height: $ta-line-xs;
+}
+
+// a bordered control: select trigger, search, a standalone button
+@mixin ta-control {
+    box-sizing: border-box;
+    height: $ta-control-height;
+    border: 1px solid $ta-control-border;
+    border-radius: $ta-radius;
+    background: $ta-surface;
+    color: $ta-text;
+    font: inherit;
+    font-size: $ta-font-md;
+    line-height: $ta-control-height - 2px;
+
+    &:focus-visible {
+        @include ta-focus-ring;
+    }
+}
+
+// a segmented control: the tray, then its buttons (aria-pressed='true' marks the chosen one)
+@mixin ta-tray {
+    display: inline-flex;
+    flex: none;
+    box-sizing: border-box;
+    height: $ta-control-height;
+    padding: $ta-tray-padding;
+    border-radius: $ta-radius;
+    background: $ta-fill-soft;
+}
+
+@mixin ta-tray-button {
+    flex: none;
+    height: $ta-tray-button-height;
+    padding: 0 $ta-cell-padding-x;
+    border: 0;
+    border-radius: $ta-radius-inner;
+    background: transparent;
+    color: $ta-text;
+    font: inherit;
+    font-size: $ta-font-md;
+    line-height: $ta-tray-button-height;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $ta-data;
+    }
+
+    &[aria-pressed='true'] {
+        background: $ta-surface;
+        color: $ta-text;
+        font-weight: $ta-weight-strong;
+        box-shadow: $ta-raised-shadow;
+    }
+
+    &:disabled {
+        color: $ta-text-faint;
+        cursor: not-allowed;
+    }
+
+    &:focus-visible {
+        @include ta-focus-ring;
+    }
+}
+
+// a borderless 13px muted text button with its icon («Полный вид»): data blue on hover and focus
+@mixin ta-quiet-action {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-height: $ta-line-md;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $ta-text-muted;
+    font: inherit;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-sm;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        color: $ta-data;
+    }
+
+    &:focus-visible {
+        @include ta-focus-ring;
+    }
+}
+
+// a data-blue text link («Показать все N в полном виде»)
+@mixin ta-link-action {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $ta-data;
+    font: inherit;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-sm;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        @include ta-focus-ring;
+    }
+}
+
+// table cells: 8px by 12px, the first and the last cell flush with the card padding, figures right-aligned
+@mixin ta-table-head {
+    padding: $ta-cell-padding-y $ta-cell-padding-x;
+    border-bottom: 1px solid $ta-line;
+    color: $ta-text-muted;
+    font-size: $ta-font-xs;
+    font-weight: $ta-weight-regular;
+    line-height: $ta-line-xs;
+    text-align: right;
+    vertical-align: bottom;
+    white-space: nowrap;
+
+    &:first-child {
+        padding-left: 0;
+        text-align: left;
+    }
+
+    &:last-child {
+        padding-right: 0;
+    }
+}
+
+@mixin ta-table-cell {
+    padding: $ta-cell-padding-y $ta-cell-padding-x;
+    border-bottom: 1px solid $ta-line;
+    color: $ta-text;
+    font-size: $ta-font-md;
+    line-height: $ta-line-md;
+    text-align: right;
+    vertical-align: top;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+
+    &:first-child {
+        padding-left: 0;
+        text-align: left;
+    }
+
+    &:last-child {
+        padding-right: 0;
+    }
+}
+
+// one alert style: stale warning (warning), legacy notices and progress (info), failures (error)
+@mixin ta-notice($line, $fill) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: $ta-header-gap $ta-gap;
+    border: 1px solid $line;
+    border-radius: $ta-radius;
+    background: $fill;
+    color: $ta-text;
+    font-size: $ta-font-md;
+    line-height: $ta-line-md;
+}
+
+// one empty, loading or failed block: centred muted 13px text, no box of its own
+@mixin ta-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 24px 0;
+    color: $ta-text-muted;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-sm;
+    text-align: center;
+}

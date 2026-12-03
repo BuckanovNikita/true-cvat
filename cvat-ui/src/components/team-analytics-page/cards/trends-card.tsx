@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MIT
 
 import React from 'react';
-import Text from 'antd/lib/typography/Text';
 
 import {
     CompareKind, ProjectNames, TrendLine, TrendStep, Trends,
@@ -13,6 +12,7 @@ import {
 } from '../format';
 import { plural } from '../plural';
 import { FullViewButton } from '../full-view-button';
+import { Section, TRENDS_MONTHS_DESCRIPTION } from '../section';
 import {
     Cell, Compared, LINE_COLORS, MAX_COMPARED, NOT_PROCESSED, NOT_RECORDED, TrendMetric, cellOf, scaleTop,
     trendMetrics,
@@ -71,6 +71,14 @@ function removeOneToAdd(projects: boolean): string {
     return projects ?
         'Чтобы добавить проект, уберите один из выбранных' :
         'Чтобы добавить аннотатора, уберите одного из выбранных';
+}
+
+// an axis label sits centred on its point, except at the ends: the first starts at the plot's left edge and the
+// last ends at its right edge, so that neither runs past the plot
+function axisAnchor(index: number, count: number): string | undefined {
+    if (count > 1 && index === count - 1) return 'cvat-team-analytics-trend-axis-end';
+    if (count > 1 && index === 0) return 'cvat-team-analytics-trend-axis-start';
+    return undefined;
 }
 
 function cellText(metric: TrendMetric, cell: Cell): string {
@@ -138,7 +146,10 @@ function TrendChart({
     const top = metric.top ?? scaleTop(Math.max(0, ...values));
     const x = (index: number): number => (count > 1 ? (index / (count - 1)) * 100 : 50);
     const y = (value: number): number => (value / top) * 100;
-    const step = monthly ? 2 : 3;
+    // every second month, every fourth week: the labels keep clear of each other in a narrow chart
+    const step = monthly ? 2 : 4;
+    // the labelled ticks of the vertical scale, each with its gridline
+    const ticks = [top, top / 2, 0];
     // buckets where a line has nothing recorded or nothing processed, for the note under the chart
     const withheld = (kind: Cell['kind']): number => trends.buckets
         .filter((_, index) => cells.some((line) => line[index].kind === kind)).length;
@@ -161,9 +172,11 @@ function TrendChart({
         <figure className={`cvat-team-analytics-trend-chart${full ? ' cvat-team-analytics-trend-chart-large' : ''}`}>
             {full ? legend : (
                 <figcaption>
-                    <span className='cvat-team-analytics-trend-title'>{metric.title}</span>
+                    <div className='cvat-team-analytics-trend-heading'>
+                        <span className='cvat-team-analytics-trend-title'>{metric.title}</span>
+                        <FullViewButton onClick={onOpenFull} />
+                    </div>
                     <span className='cvat-team-analytics-trend-unit'>{metric.unit}</span>
-                    <FullViewButton onClick={onOpenFull} />
                 </figcaption>
             )}
             {values.length === 0 && notRecorded ? (
@@ -172,9 +185,19 @@ function TrendChart({
                 <>
                     <div className='cvat-team-analytics-trend-plot'>
                         <div className='cvat-team-analytics-trend-scale' aria-hidden>
-                            {[top, top / 2, 0].map((tick) => <span key={tick}>{metric.tick(tick)}</span>)}
+                            {ticks.map((tick) => (
+                                <span key={tick} style={{ bottom: `${y(tick)}%` }}>{metric.tick(tick)}</span>
+                            ))}
                         </div>
                         <div className='cvat-team-analytics-trend-area'>
+                            {ticks.map((tick) => (
+                                <span
+                                    key={tick}
+                                    className={`cvat-team-analytics-trend-grid${tick === 0 ? ' cvat-team-analytics-trend-baseline' : ''}`}
+                                    style={{ bottom: `${y(tick)}%` }}
+                                    aria-hidden
+                                />
+                            ))}
                             <svg aria-hidden viewBox='0 0 100 100' preserveAspectRatio='none'>
                                 {lines.map((shown, lineIndex) => {
                                     // a gap (nothing recorded, processed or measured) breaks the line
@@ -217,13 +240,17 @@ function TrendChart({
                                 ) : null
                             )))}
                         </div>
-                    </div>
-                    <div className='cvat-team-analytics-trend-axis' aria-hidden>
-                        {trends.buckets.map((bucket, index) => ((count - 1 - index) % step === 0 ? (
-                            <span key={bucket.start} style={{ left: `${x(index)}%` }}>
-                                {bucketName(bucket.start, monthly)}
-                            </span>
-                        ) : null))}
+                        <div className='cvat-team-analytics-trend-axis' aria-hidden>
+                            {trends.buckets.map((bucket, index) => ((count - 1 - index) % step === 0 ? (
+                                <span
+                                    key={bucket.start}
+                                    className={axisAnchor(index, count)}
+                                    style={{ left: `${x(index)}%` }}
+                                >
+                                    {bucketName(bucket.start, monthly)}
+                                </span>
+                            ) : null))}
+                        </div>
                     </div>
                 </>
             )}
@@ -328,7 +355,7 @@ function TrendsCard({
         body = (
             <>
                 {failed ? (
-                    <div className='cvat-team-analytics-trend-failed' role='status'>
+                    <div className='cvat-team-analytics-trend-stale' role='status'>
                         Не удалось обновить динамику; на графиках данные для прежнего выбора.
                     </div>
                 ) : null}
@@ -356,84 +383,82 @@ function TrendsCard({
     }
 
     return (
-        <section
-            className={`cvat-team-analytics-card cvat-team-analytics-trends${pending ? ' cvat-team-analytics-pending' : ''}`}
-            aria-busy={pending}
+        <Section
+            id='trends'
+            className='cvat-team-analytics-trends'
+            busy={pending}
+            description={step === 'month' ? TRENDS_MONTHS_DESCRIPTION : undefined}
+            actions={(
+                <>
+                    <Segmented
+                        label='Шаг динамики'
+                        options={[{ key: 'week', label: 'Недели' }, { key: 'month', label: 'Месяцы' }]}
+                        value={step}
+                        onChange={onStep}
+                    />
+                    <Segmented
+                        label='Сравнение'
+                        options={[{ key: 'annotators', label: 'Аннотаторы' }, { key: 'projects', label: 'Проекты' }]}
+                        value={kind}
+                        onChange={onKind}
+                    />
+                </>
+            )}
         >
-            <div className='cvat-team-analytics-trends-header'>
-                <div>
-                    <Text strong>Динамика</Text>
-                    <div className='cvat-team-analytics-trends-subtitle'>
-                        {step === 'month' ?
-                            'Последние 12 месяцев, независимо от выбранного выше периода' :
-                            'Последние 12 недель, независимо от выбранного выше периода'}
-                    </div>
+            <div className='cvat-team-analytics-card'>
+                <div className='cvat-team-analytics-compare'>
+                    <span className='cvat-team-analytics-compare-label'>
+                        {compared.length ? 'Сравнение' : `Показано: ${scopeLabel}. Сравнить:`}
+                    </span>
+                    {compared.map((item) => {
+                        const name = nameOf(item.id);
+                        return (
+                            <button
+                                key={item.id}
+                                type='button'
+                                className='cvat-team-analytics-compare-chip'
+                                title={`Убрать из сравнения: ${name}`}
+                                onClick={() => onRemove?.(item.id)}
+                            >
+                                <span
+                                    className='cvat-team-analytics-compare-swatch'
+                                    style={{ background: LINE_COLORS[item.slot] }}
+                                    aria-hidden
+                                />
+                                <span className='cvat-team-analytics-compare-name'>{name}</span>
+                                <span aria-hidden>×</span>
+                            </button>
+                        );
+                    })}
+                    <input
+                        type='search'
+                        className='cvat-team-analytics-compare-search'
+                        aria-label={projects ? 'Найти проект' : 'Найти аннотатора'}
+                        placeholder={projects ? 'Найти проект' : 'Найти аннотатора'}
+                        disabled={atLimit}
+                        value={query}
+                        onChange={(event) => onQuery?.(event.target.value)}
+                    />
+                    {offered.slice(0, OFFERED).map((row) => {
+                        const name = nameOf(row.id);
+                        return (
+                            <button
+                                key={row.id}
+                                type='button'
+                                className='cvat-team-analytics-compare-offer'
+                                disabled={atLimit}
+                                title={atLimit ? removeOneToAdd(projects) : `Добавить в сравнение: ${name}`}
+                                onClick={() => onAdd?.(row.id)}
+                            >
+                                {`+ ${name}`}
+                            </button>
+                        );
+                    })}
+                    {hint ? <span className='cvat-team-analytics-compare-hint'>{hint}</span> : null}
                 </div>
-                <Segmented
-                    label='Шаг динамики'
-                    options={[{ key: 'week', label: 'Недели' }, { key: 'month', label: 'Месяцы' }]}
-                    value={step}
-                    onChange={onStep}
-                />
-                <Segmented
-                    label='Сравнение'
-                    options={[{ key: 'annotators', label: 'Аннотаторы' }, { key: 'projects', label: 'Проекты' }]}
-                    value={kind}
-                    onChange={onKind}
-                />
+                {body}
             </div>
-            <div className='cvat-team-analytics-compare'>
-                <span className='cvat-team-analytics-compare-label'>
-                    {compared.length ? 'Сравнение' : `Показано: ${scopeLabel}. Сравнить:`}
-                </span>
-                {compared.map((item) => {
-                    const name = nameOf(item.id);
-                    return (
-                        <button
-                            key={item.id}
-                            type='button'
-                            className='cvat-team-analytics-compare-chip'
-                            title={`Убрать из сравнения: ${name}`}
-                            onClick={() => onRemove?.(item.id)}
-                        >
-                            <span
-                                className='cvat-team-analytics-compare-swatch'
-                                style={{ background: LINE_COLORS[item.slot] }}
-                                aria-hidden
-                            />
-                            <span className='cvat-team-analytics-compare-name'>{name}</span>
-                            <span aria-hidden>×</span>
-                        </button>
-                    );
-                })}
-                <input
-                    type='search'
-                    className='cvat-team-analytics-compare-search'
-                    aria-label={projects ? 'Найти проект' : 'Найти аннотатора'}
-                    placeholder={projects ? 'Найти проект' : 'Найти аннотатора'}
-                    disabled={atLimit}
-                    value={query}
-                    onChange={(event) => onQuery?.(event.target.value)}
-                />
-                {offered.slice(0, OFFERED).map((row) => {
-                    const name = nameOf(row.id);
-                    return (
-                        <button
-                            key={row.id}
-                            type='button'
-                            className='cvat-team-analytics-compare-offer'
-                            disabled={atLimit}
-                            title={atLimit ? removeOneToAdd(projects) : `Добавить в сравнение: ${name}`}
-                            onClick={() => onAdd?.(row.id)}
-                        >
-                            {`+ ${name}`}
-                        </button>
-                    );
-                })}
-                {hint ? <span className='cvat-team-analytics-compare-hint'>{hint}</span> : null}
-            </div>
-            {body}
-        </section>
+        </Section>
     );
 }
 

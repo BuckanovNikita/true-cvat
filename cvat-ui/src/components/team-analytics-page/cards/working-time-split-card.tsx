@@ -3,13 +3,13 @@
 // SPDX-License-Identifier: MIT
 
 import React from 'react';
-import Text from 'antd/lib/typography/Text';
 
 import { OperationsFigures } from '../service';
 import { formatHours, formatShare } from '../format';
 import { OPERATION_LOOKS, hasNoJobWork, isRecorded } from '../operations';
 import { shapeWording } from '../shapes';
 import { FullViewButton } from '../full-view-button';
+import { CardHeader } from '../card-header';
 import { Term } from '../definitions';
 
 interface Props {
@@ -21,24 +21,24 @@ const HOUR_MS = 3600000;
 // a part this large or larger carries its share inside the bar
 const SHARE_INSIDE_FROM = 0.09;
 
+const TITLE = (
+    <>
+        Куда уходит
+        {' '}
+        <Term name='working_time'>рабочее время</Term>
+    </>
+);
+
 // Where working time goes: one stacked bar of the operations and Other, with its legend (name,
-// time, share) inside the card so every share reads without hovering.
+// time, share) inside the card so every share reads without hovering. A part with no time is not drawn in
+// the bar; the legend still lists it.
 function WorkingTimeSplitCard({ figures, onFullView }: Props): JSX.Element {
-    const header = (
-        <div className='cvat-team-analytics-card-header'>
-            <Text strong>
-                Куда уходит
-                {' '}
-                <Term name='working_time'>рабочее время</Term>
-            </Text>
-            <FullViewButton onClick={onFullView} />
-        </div>
-    );
+    const action = <FullViewButton onClick={onFullView} />;
     if (hasNoJobWork(figures)) {
         return (
             <section className='cvat-team-analytics-card cvat-team-analytics-split'>
-                {header}
-                <Text type='secondary' className='cvat-team-analytics-empty'>В этом периоде нет работы в заданиях</Text>
+                <CardHeader title={TITLE} action={action} />
+                <div className='cvat-team-analytics-empty'>В этом периоде нет работы в заданиях</div>
             </section>
         );
     }
@@ -51,20 +51,23 @@ function WorkingTimeSplitCard({ figures, onFullView }: Props): JSX.Element {
             time: formatHours(row.time_ms),
             share: formatShare(row.share),
             grow: row.time_ms / HOUR_MS,
+            drawn: row.time_ms > 0,
             inside: row.share !== null && row.share >= SHARE_INSIDE_FROM ? formatShare(row.share) : '',
         };
     });
     return (
         <section className='cvat-team-analytics-card cvat-team-analytics-split'>
-            {header}
-            <Text type='secondary'>
-                {`${shapeWording(figures).label} · ${formatHours(figures.active_time_ms)} рабочего времени`}
-            </Text>
+            <CardHeader
+                title={TITLE}
+                subtitle={`${shapeWording(figures).label} · ${formatHours(figures.active_time_ms)} рабочего времени`}
+                action={action}
+            />
             <div className='cvat-team-analytics-split-bar'>
                 {parts.map((part) => (
                     <div
                         key={part.key}
                         className='cvat-team-analytics-split-part'
+                        hidden={!part.drawn}
                         title={`${part.look.name}: ${part.time} (${part.share})`}
                         style={{ flex: `${part.grow} 1 0`, background: part.look.color, color: part.look.ink }}
                     >

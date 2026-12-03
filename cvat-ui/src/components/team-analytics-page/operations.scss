@@ -2,79 +2,88 @@
 //
 // SPDX-License-Identifier: MIT
 
-@import 'base';
+@import 'tokens';
 
-// The operations table of the overview: five columns and, under each operation, a row with how its objects were
-// started. It has no minimum width, so it fits a 420 px card (388 px inside its padding) without scrolling:
-// headers may wrap, values stay on one line. The shared .cvat-team-analytics-table of the other cards is not
-// used here and keeps its own rules.
+// The bar track at the start of every hotkey / mouse line
+$input-split-track-width: 96px;
+$input-split-track-height: 8px;
+
+// The operations table of the overview: five columns and, under each operation, a line with how its objects were
+// started. It has no minimum width, so it fits a 5-of-12 card at 1280 px without scrolling. It is not the
+// shared .cvat-team-analytics-table (each operation is a group of two rows) but keeps its rhythm: the same head
+// and cells, so that its head and first row line up with the cards beside it.
 .cvat-team-analytics-operations-table {
     width: 100%;
     border-collapse: collapse;
     font-variant-numeric: tabular-nums;
 
     thead th {
-        color: #595959;
-        font-size: 12px;
-        font-weight: 400;
-        line-height: 1.3;
-        vertical-align: bottom;
-        white-space: normal;
-        border-bottom: 1px solid #d9d9d9;
-    }
+        @include ta-table-head;
 
-    th,
-    td {
-        padding: $grid-unit-size * 0.75 $grid-unit-size;
-        text-align: right;
-        white-space: nowrap;
-    }
-
-    th:first-child,
-    td:first-child {
-        padding-left: 0;
-        text-align: left;
-    }
-
-    th:last-child,
-    td:last-child {
-        padding-right: 0;
+        // one pixel more than a plain head row: as tall as the split card's bar and its gap, so that the first
+        // rows of the three cards in the section line up
+        padding-bottom: $ta-cell-padding-y + 1px;
     }
 
     // the operation's name is the row header: it reads like a cell, not like a column header
+    tbody th,
+    tbody td {
+        @include ta-table-cell;
+    }
+
     tbody th {
-        font-weight: 400;
+        font-weight: $ta-weight-regular;
     }
 
+    // the figures and the line under them read as one group: the rule comes after the line
     .cvat-team-analytics-operation-row > * {
-        padding-bottom: $grid-unit-size * 0.25;
+        padding-bottom: 2px;
+        border-bottom: 0;
     }
 
-    .cvat-team-analytics-input-split-row td {
+    .cvat-team-analytics-input-split-row > td {
         padding-top: 0;
-        padding-bottom: $grid-unit-size;
-        font-size: 12px;
+        color: $ta-text-muted;
+        font-size: $ta-font-xs;
+        line-height: $ta-line-xs;
         text-align: left;
-        border-bottom: 1px solid #ececec;
+    }
+
+    // the footnote under the table draws its own rule
+    .cvat-team-analytics-operation-group:last-child .cvat-team-analytics-input-split-row > td {
+        border-bottom: 0;
     }
 }
 
+// the line under an operation: the track, then the text, both at the same place in every row; the track starts
+// under the operation's name (after its swatch), the text never wraps
 .cvat-team-analytics-input-split {
     white-space: nowrap;
+
+    &::before {
+        content: '';
+        display: inline-block;
+        width: $ta-swatch-size + $grid-unit-size;
+    }
 }
 
 .cvat-team-analytics-input-split-bar {
     display: inline-flex;
-    width: 96px;
-    height: 8px;
+    width: $input-split-track-width;
+    height: $input-split-track-height;
     margin-right: $grid-unit-size;
     vertical-align: middle;
-    border-radius: 4px;
+    border-radius: $input-split-track-height * 0.5;
+    background: $ta-line-soft;
     overflow: hidden;
 
     > span {
-        height: 8px;
+        height: $input-split-track-height;
     }
+}
+
+.cvat-team-analytics-input-split-text {
+    vertical-align: middle;
 }
 
 // text for screen readers only

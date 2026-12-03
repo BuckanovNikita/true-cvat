@@ -3,13 +3,13 @@
 // SPDX-License-Identifier: MIT
 
 import React from 'react';
-import Text from 'antd/lib/typography/Text';
 
 import { TimeSeries } from '../service';
 import {
     NBSP, dayLabel, exactHours, formatNumber,
 } from '../format';
 import { FullViewButton } from '../full-view-button';
+import { CardHeader } from '../card-header';
 import { Term } from '../definitions';
 
 interface Props {
@@ -18,6 +18,9 @@ interface Props {
     onFullView?: () => void;
     // the chart alone in its full view: taller, values on more bars
     large?: boolean;
+    // the period has job work by the page's own rule (operations.ts, hasNoJobWork): operations without any working
+    // time. Its series is then drawn, all at zero, and not called a period without work, as the split card does.
+    jobWork?: boolean;
 }
 
 const HOUR_MS = 3600000;
@@ -35,9 +38,13 @@ function scaleTop(max: number): number {
     return [1, 2, 2.5, 5, 10].map((step) => step * power).find((top) => top >= max) as number;
 }
 
-// Working time per day of the period, or per week for Year. Bars are plain divs in the style of
-// the task progress widget.
-function WorkingTimeOverPeriodCard({ series, onFullView, large = false }: Props): JSX.Element {
+// Working time per day of the period, or per week for Year. Bars are plain divs: gridlines at the three labelled
+// ticks, each bar centred in its slot with its value directly above it, its day under it. A value that shows as
+// zero is not captioned (its hover text still gives it); a period without any working time and without job work
+// shows the empty state in place of the plot.
+function WorkingTimeOverPeriodCard({
+    series, onFullView, large = false, jobWork = false,
+}: Props): JSX.Element {
     const weekly = series.unit === 'week';
     const { buckets } = series;
     const hours = buckets.map((bucket) => bucket.working_time_ms / HOUR_MS);
@@ -45,59 +52,79 @@ function WorkingTimeOverPeriodCard({ series, onFullView, large = false }: Props)
     const captioned = buckets.length <= (large ? MAX_CAPTIONED_BARS_LARGE : MAX_CAPTIONED_BARS);
     const labelEvery = Math.max(1, Math.ceil(buckets.length / MAX_AXIS_LABELS));
     const last = buckets.length - 1;
+    const ticks = [top, top / 2, 0];
+    const zero = formatNumber(0, 1);
+    const plotted = jobWork || buckets.some((bucket) => bucket.working_time_ms > 0);
 
     return (
         <section
             className={`cvat-team-analytics-card cvat-team-analytics-time-chart${
                 large ? ' cvat-team-analytics-time-chart-large' : ''}`}
         >
+            {/* the full view shows the chart without its header and the definitions */}
             {large ? null : (
-                <div className='cvat-team-analytics-card-header'>
-                    <Text strong>
-                        {/* the full view shows the chart without the definitions */}
-                        {large ? 'Рабочее время' : <Term name='working_time'>Рабочее время</Term>}
-                        {weekly ? ' по неделям' : ' по дням'}
-                    </Text>
-                    <Text type='secondary'>Часы рабочего времени, как их считает сервер</Text>
-                    <FullViewButton onClick={onFullView} />
-                </div>
+                <CardHeader
+                    title={(
+                        <>
+                            <Term name='working_time'>Рабочее время</Term>
+                            {weekly ? ' по неделям' : ' по дням'}
+                        </>
+                    )}
+                    subtitle='Часы рабочего времени, как их считает сервер'
+                    action={<FullViewButton onClick={onFullView} />}
+                />
             )}
-            <div className='cvat-team-analytics-time-plot'>
-                <div className='cvat-team-analytics-time-scale' aria-hidden>
-                    {[top, top / 2, 0].map((tick) => (
-                        <span key={tick}>{`${formatNumber(tick)}${NBSP}ч`}</span>
-                    ))}
-                </div>
-                <div className='cvat-team-analytics-time-bars'>
-                    {buckets.map((bucket, index) => (
-                        <div
-                            key={bucket.start}
-                            className='cvat-team-analytics-time-bar'
-                            title={`${weekly ? 'Неделя с ' : ''}${dayLabel(bucket.start)}: ${
-                                exactHours(bucket.working_time_ms)}`}
-                        >
-                            <span className='cvat-team-analytics-time-value'>
-                                {captioned ? formatNumber(hours[index], 1) : ''}
-                            </span>
-                            <div className='cvat-team-analytics-time-track'>
-                                <div
-                                    className='cvat-team-analytics-time-fill'
-                                    style={{ height: `${(hours[index] / top) * 100}%` }}
-                                />
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-            <div className='cvat-team-analytics-time-axis'>
-                {buckets.map((bucket, index) => (
-                    <div key={bucket.start}>
-                        {(last - index) % labelEvery === 0 ? (
-                            <span className='cvat-team-analytics-time-label'>{dayLabel(bucket.start)}</span>
-                        ) : null}
+            {plotted ? (
+                <div
+                    className={`cvat-team-analytics-time-plot${
+                        buckets.length > MAX_CAPTIONED_BARS ? ' cvat-team-analytics-time-plot-dense' : ''}`}
+                >
+                    <div className='cvat-team-analytics-time-scale' aria-hidden>
+                        {ticks.map((tick) => (
+                            <span key={tick}>{`${formatNumber(tick)}${NBSP}ч`}</span>
+                        ))}
                     </div>
-                ))}
-            </div>
+                    <div className='cvat-team-analytics-time-field'>
+                        <div className='cvat-team-analytics-time-grid' aria-hidden>
+                            {ticks.map((tick) => <span key={tick} />)}
+                        </div>
+                        <div className='cvat-team-analytics-time-bars'>
+                            {buckets.map((bucket, index) => {
+                                const caption = formatNumber(hours[index], 1);
+                                return (
+                                    <div
+                                        key={bucket.start}
+                                        className='cvat-team-analytics-time-bar'
+                                        title={`${weekly ? 'Неделя с ' : ''}${dayLabel(bucket.start)}: ${
+                                            exactHours(bucket.working_time_ms)}`}
+                                    >
+                                        <div className='cvat-team-analytics-time-track'>
+                                            {captioned && caption !== zero ? (
+                                                <span className='cvat-team-analytics-time-value'>{caption}</span>
+                                            ) : null}
+                                            <div
+                                                className='cvat-team-analytics-time-fill'
+                                                style={{ height: `${(hours[index] / top) * 100}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <div className='cvat-team-analytics-time-axis'>
+                        {buckets.map((bucket, index) => (
+                            <div key={bucket.start}>
+                                {(last - index) % labelEvery === 0 ? (
+                                    <span className='cvat-team-analytics-time-label'>{dayLabel(bucket.start)}</span>
+                                ) : null}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            ) : (
+                <div className='cvat-team-analytics-empty'>В этом периоде нет работы в заданиях</div>
+            )}
         </section>
     );
 }

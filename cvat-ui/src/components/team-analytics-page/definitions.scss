@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-@import 'base';
+@import 'tokens';
 
 // A word of the overview with a definition (definitions.tsx): a dotted underline says there is more to read.
 .cvat-team-analytics-term {
@@ -18,12 +18,17 @@
     cursor: help;
 
     &:focus-visible {
+        @include ta-focus-ring;
+
         border-radius: 2px;
-        outline: 2px solid $validation-progress-color;
-        outline-offset: 1px;
     }
 }
 
 .cvat-team-analytics-term-tooltip {
     max-width: 320px;
+
+    .ant-tooltip-inner {
+        font-size: $ta-font-sm;
+        line-height: $ta-line-sm;
+    }
 }

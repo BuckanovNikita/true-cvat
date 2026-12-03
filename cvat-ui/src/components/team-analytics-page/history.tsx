@@ -11,6 +11,7 @@ import React from 'react';
 import { HistoryStatus } from './service';
 import { NBSP, dayLabel, formatNumber } from './format';
 import { plural } from './plural';
+import { Section } from './section';
 
 export const NOT_PROCESSED = 'Ещё не обработано';
 
@@ -85,18 +86,26 @@ const WEEKS_READY = [
     'Для динамики нужно не менее трёх полных недель. Пока готовы две.',
 ];
 
-// Trends need three complete weeks of processed history; until then this notice stands in for them.
-// The trends card renders as `children` and appears once they are ready.
-export function TrendsGate({ history, children = null }: {
+// Whether trends are held back: history is known and has fewer than three complete weeks.
+export function trendsHeldBack(history: HistoryStatus | null | undefined): boolean {
+    return !!history && !history.trends_ready;
+}
+
+// Trends need three complete weeks of processed history; until then this notice stands in for them, as the
+// overview's «Динамика» section (`bare`: the notice alone, as in a trend's full view). The trends card renders as
+// `children` and appears once they are ready.
+export function TrendsGate({ history, bare = false, children = null }: {
     history?: HistoryStatus | null;
+    bare?: boolean;
     children?: React.ReactNode;
 }): JSX.Element | null {
-    if (!history || history.trends_ready) return children ? <>{children}</> : null;
+    if (!history || !trendsHeldBack(history)) return children ? <>{children}</> : null;
     const ready = WEEKS_READY[Math.min(history.complete_weeks, 2)];
-    return (
+    const notice = (
         <div className='cvat-team-analytics-card cvat-team-analytics-trends-pending'>
             <div className='cvat-team-analytics-notice-title'>Динамика появится по мере обработки истории</div>
             <div>{ready}</div>
         </div>
     );
+    return bare ? notice : <Section id='trends'>{notice}</Section>;
 }

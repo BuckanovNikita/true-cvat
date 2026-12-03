@@ -25,12 +25,12 @@ function AnnotatorsCard({
     let hint = plural(projects, [`в ${n}${NBSP}проекте`, `в ${n}${NBSP}проектах`, `в ${n}${NBSP}проектах`]);
     if (projectSelected) hint = 'работали в выбранном проекте';
     return (
-        <section className='cvat-team-analytics-card cvat-team-analytics-annotators'>
-            <Text type='secondary'>Активные аннотаторы</Text>
+        <section className='cvat-team-analytics-card cvat-team-analytics-annotators cvat-team-analytics-headline'>
+            <Text type='secondary' className='cvat-team-analytics-headline-label'>Активные аннотаторы</Text>
             <div className='cvat-team-analytics-headline-value'>
                 {of === null ? formatCount(annotators) : `${formatCount(annotators)} из ${formatCount(of)}`}
             </div>
-            <Text type='secondary'>{hint}</Text>
+            <Text type='secondary' className='cvat-team-analytics-headline-note'>{hint}</Text>
         </section>
     );
 }

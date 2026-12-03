@@ -9,7 +9,8 @@ const {
 const HOUR = 3600000;
 const WEEKS = ['2026-08-24', '2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05',
     '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09'];
-const COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'];
+// the slate of the scope line, then four hues apart from the operation colours
+const COLORS = ['#2b3645', '#be296a', '#62359c', '#7d3f17', '#af75a9'];
 
 function point(index, overrides = {}) {
     return {
@@ -194,6 +195,61 @@ test('compared annotators are one line each, named in the legend, coloured by th
     }
     const chips = [...html.matchAll(/<button[^>]*title="Убрать из сравнения: ([^"]*)"/g)].map((m) => m[1]);
     assert.deepEqual(chips, ['bob', 'alice']);
+});
+
+test('a line stands for a person or a project, so no line takes an operation colour', () => {
+    const { LINE_COLORS, MAX_COMPARED } = loadPage('trends.ts');
+    const { OPERATION_LOOKS } = loadPage('operations.ts');
+    assert.equal(LINE_COLORS.length, MAX_COMPARED, 'a colour for every compared slot');
+    assert.equal(new Set(LINE_COLORS.map((color) => color.toLowerCase())).size, LINE_COLORS.length);
+    const operations = Object.values(OPERATION_LOOKS).map((look) => look.color.toLowerCase());
+    assert.deepEqual(LINE_COLORS.filter((color) => operations.includes(color.toLowerCase())), []);
+});
+
+// WCAG 2 relative luminance and contrast ratio
+function luminance(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(one, two) {
+    const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+}
+
+test('every line colour has at least 3:1 contrast on the white card', () => {
+    const { LINE_COLORS } = loadPage('trends.ts');
+    assert.equal(Math.round(contrast('#ffffff', '#000000')), 21, 'the formula');
+    for (const color of LINE_COLORS) {
+        assert.ok(contrast(color, '#ffffff') >= 3, `${color}: ${contrast(color, '#ffffff').toFixed(2)}:1`);
+    }
+});
+
+function sectionOf(html) {
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    return root.querySelector('section');
+}
+
+test('the section says which twelve steps it shows: weeks, or months for the month step', () => {
+    const weeks = sectionOf(card());
+    assert.equal(weeks.id, 'cvat-team-analytics-section-trends');
+    assert.equal(weeks.querySelector('.cvat-team-analytics-section-description').textContent,
+        'Последние 12 недель, независимо от выбранного выше периода');
+    const months = sectionOf(card({ step: 'month', trends: trends({ step: 'month' }) }));
+    assert.equal(months.querySelector('.cvat-team-analytics-section-description').textContent,
+        'Последние 12 месяцев, независимо от выбранного выше периода');
+});
+
+test('while new trends load the section is dimmed and busy', () => {
+    const idle = sectionOf(card());
+    assert.equal(idle.classList.contains('cvat-team-analytics-pending'), false);
+    assert.equal(idle.getAttribute('aria-busy'), 'false');
+    const busy = sectionOf(card({ pending: true }));
+    assert.equal(busy.classList.contains('cvat-team-analytics-trends'), true);
+    assert.equal(busy.classList.contains('cvat-team-analytics-pending'), true);
+    assert.equal(busy.getAttribute('aria-busy'), 'true');
 });
 
 test('compared projects are named as CVAT names them', () => {

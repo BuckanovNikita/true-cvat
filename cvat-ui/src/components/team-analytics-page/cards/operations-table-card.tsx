@@ -16,6 +16,7 @@ import {
 } from '../operations';
 import { shapeWording } from '../shapes';
 import { FullViewButton } from '../full-view-button';
+import { CardHeader } from '../card-header';
 import { Term } from '../definitions';
 
 function capitalized(text: string): string {
@@ -27,13 +28,19 @@ interface Props {
     onFullView?: () => void;
 }
 
+// $ta-data and $ta-neutral-mark of _tokens.scss: a TypeScript constant cannot read a SCSS variable, so these two
+// literals must stay equal to the tokens
 const HOTKEY_COLOR = '#2a78d6';
 const MOUSE_COLOR = '#c9c8c2';
 
 // The second row of an operation: how its objects were started, across the whole table width. `headers` ties
 // it to the operation's row header, and a hidden prefix names the operation for a screen reader that reads the
-// row on its own.
-function InputSplitRow({ name, split, header }: { name: string; split: InputSplit; header: string }): JSX.Element {
+// row on its own. Every kind starts with the same track, so that the text after it starts at one place in every
+// row: hotkey and mouse parts for a split, all mouse for mouse only when the operation has objects, empty when
+// nothing was recorded or there is nothing to start.
+function InputSplitRow({
+    name, split, header, objects,
+}: { name: string; split: InputSplit; header: string; objects: number }): JSX.Element {
     const prefix = <span className='cvat-team-analytics-visually-hidden'>{`${name}, начато: `}</span>;
     if (split.kind === 'split') {
         const hotkey = Math.round(split.hotkey * 100);
@@ -51,7 +58,9 @@ function InputSplitRow({ name, split, header }: { name: string; split: InputSpli
                         <span style={{ flexGrow: Math.max(split.hotkey, 0.01), background: HOTKEY_COLOR }} />
                         <span style={{ flexGrow: Math.max(split.mouse, 0.01), background: MOUSE_COLOR }} />
                     </span>
-                    {`${hotkey}% горячей клавишей / ${mouse}% мышью`}
+                    <span className='cvat-team-analytics-input-split-text'>
+                        {`${hotkey}% горячей клавишей / ${mouse}% мышью`}
+                    </span>
                 </td>
             </tr>
         );
@@ -65,7 +74,12 @@ function InputSplitRow({ name, split, header }: { name: string; split: InputSpli
                 className='cvat-team-analytics-input-split cvat-team-analytics-not-recorded'
             >
                 {prefix}
-                {label}
+                <span className='cvat-team-analytics-input-split-bar' aria-hidden>
+                    {split.kind === 'mouse-only' && objects > 0 ? (
+                        <span style={{ flexGrow: 1, background: MOUSE_COLOR }} />
+                    ) : null}
+                </span>
+                <span className='cvat-team-analytics-input-split-text'>{label}</span>
             </td>
         </tr>
     );
@@ -79,13 +93,11 @@ function OperationsTableCard({ figures, onFullView }: Props): JSX.Element {
     const idPrefix = useId();
     return (
         <section className='cvat-team-analytics-card cvat-team-analytics-operations'>
-            <div className='cvat-team-analytics-card-header'>
-                <Text strong>{wording.operations}</Text>
-                <FullViewButton onClick={onFullView} />
-            </div>
-            <Text type='secondary'>
-                {`${capitalized(wording.countsAndAverage)} · ${wording.label.toLowerCase()}`}
-            </Text>
+            <CardHeader
+                title={wording.operations}
+                subtitle={`${capitalized(wording.countsAndAverage)} · ${wording.label.toLowerCase()}`}
+                action={<FullViewButton onClick={onFullView} />}
+            />
             <div className='cvat-team-analytics-table-scroll cvat-team-analytics-operations-scroll'>
                 <table className='cvat-team-analytics-operations-table'>
                     <thead>
@@ -125,7 +137,12 @@ function OperationsTableCard({ figures, onFullView }: Props): JSX.Element {
                                         </>
                                     )}
                                 </tr>
-                                <InputSplitRow name={look.name} split={inputSplit(figures, row)} header={header} />
+                                <InputSplitRow
+                                    name={look.name}
+                                    split={inputSplit(figures, row)}
+                                    header={header}
+                                    objects={row.objects}
+                                />
                             </tbody>
                         );
                     })}

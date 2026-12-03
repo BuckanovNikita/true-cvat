@@ -44,7 +44,7 @@ interface Props {
     timeZone: string;
 }
 
-// "Данные на" stamp for the filter row.
+// "Данные на" stamp for the page header, before the Settings button.
 export function FreshnessStamp({ refresh, timeZone }: Props): JSX.Element {
     const minutes = Math.round(refresh.interval_s / 60);
     // «каждые 1 мин» is not Russian: one minute is said without the number

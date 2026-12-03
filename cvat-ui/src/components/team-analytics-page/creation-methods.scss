@@ -2,28 +2,62 @@
 //
 // SPDX-License-Identifier: MIT
 
-@import 'base';
+@import 'tokens';
 
-.cvat-team-analytics-table td.cvat-team-analytics-method-bar-cell {
-    width: 40%;
-    min-width: 80px;
+$method-bar-height: 12px;
+$method-bar-min-width: 3px; // a count above zero always draws a bar this wide, never a hairline
+// the bar column's least width: it gives way before the figures do. The four figure columns take about 322px with
+// six-digit counts (a year on a large team), and a 4-of-12 card at the wide layout's least width (1192px of content)
+// has 347px inside; the bar column takes whatever is left of it, so it is wider than this in practice
+$method-bar-cell-min-width: 12px;
+
+// The shared table's rhythm; the bar column takes what the figures leave. The head row is one pixel taller than a
+// plain one, as tall as the split card's bar and its gap, so that the first rows of the section's cards line up.
+.cvat-team-analytics-methods-table {
+    thead th {
+        padding-bottom: $ta-cell-padding-y + 1px;
+    }
+
+    // flexible: as wide as the card allows; no padding of its own, as the name's and the count's padding keep it
+    // clear of them
+    .cvat-team-analytics-method-bar-cell {
+        width: 100%;
+        min-width: $method-bar-cell-min-width;
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    // the total of the three annotators' methods: under a heavier rule, in the strong weight; its label may wrap
+    // in a narrow card rather than push the table wider than it
+    .cvat-team-analytics-methods-total > td {
+        padding-top: $ta-cell-padding-y + 1px;
+        border-top: 2px solid $ta-line;
+        font-weight: $ta-weight-strong;
+
+        &:first-child {
+            white-space: normal;
+        }
+    }
 }
 
 .cvat-team-analytics-method-bar {
     display: block;
-    min-width: 1px;
-    height: 12px;
-    border-radius: 0 4px 4px 0;
+    min-width: $method-bar-min-width;
+    height: $method-bar-height;
+    margin: ($ta-line-md - $method-bar-height) * 0.5 0;
+    border-radius: 0 $method-bar-min-width $method-bar-min-width 0;
+
+    &[hidden] {
+        display: none;
+    }
 }
 
-.cvat-team-analytics-table .cvat-team-analytics-methods-total td {
-    border-bottom: 0;
-    font-weight: 600;
-}
-
+// the Model note and the saved boxes note: the card's footnote, one note per line
 .cvat-team-analytics-methods-note,
 .cvat-team-analytics-saved-boxes-note {
     display: block;
-    margin-top: $grid-unit-size;
-    font-size: 12px;
+
+    & + & {
+        margin-top: 4px;
+    }
 }

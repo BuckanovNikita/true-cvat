@@ -13,6 +13,7 @@ import {
 import { plural } from '../plural';
 import { HotkeyLabels, hotkeyLabel } from '../hotkeys';
 import { FullViewButton, ShowAllButton } from '../full-view-button';
+import { Section } from '../section';
 
 interface Props {
     // null: the service sent no keyboard figures
@@ -25,6 +26,9 @@ interface Props {
 }
 
 const HOTKEY_COLOR = '#2a78d6';
+// the custom properties keyboard-mouse.scss sizes the hotkey name and keys columns by
+const HOTKEY_NAME_WIDTH = '--cvat-team-analytics-hotkey-name';
+const HOTKEY_KEYS_WIDTH = '--cvat-team-analytics-hotkey-keys';
 // Worded from GLOSSARY.md (Shortcut hint, Hints shown), in Russian
 const HINTS_EXPLAINED = 'Подсказка о горячей клавише появляется у аннотатора после действий мышью, ' +
     'для которых есть горячая клавиша. Подсказки не входят в действия.';
@@ -32,13 +36,16 @@ const HINTS_EXPLAINED = 'Подсказка о горячей клавише п�
 function Figure({ label, value, title }: { label: string; value: string; title?: string }): JSX.Element {
     return (
         <div className='cvat-team-analytics-keyboard-figure' title={title}>
-            <Text type='secondary'>{label}</Text>
+            <div className='cvat-team-analytics-keyboard-label'>{label}</div>
             <div className='cvat-team-analytics-keyboard-value'>{value}</div>
         </div>
     );
 }
 
-// Hotkey actions against mouse actions, the hotkey share and the most used hotkeys of the scope.
+// Hotkey actions against mouse actions, the hotkey share and the most used hotkeys of the scope: the section
+// «Клавиатура и мышь» with one card. The section's header carries the title, the description and «Полный вид».
+// The card holds the figures, the share and the note at the left and the most used hotkeys at the right
+// (stacked on a narrow card).
 function KeyboardMouseCard({
     figures, legacy, labels, onFullView,
 }: Props): JSX.Element {
@@ -49,7 +56,7 @@ function KeyboardMouseCard({
     const recorded = !(!figures || (legacy && !counted));
     if (!figures || !recorded) {
         body = (
-            <div className='cvat-team-analytics-keyboard-not-recorded'>
+            <div className='cvat-team-analytics-keyboard-not-recorded cvat-team-analytics-empty'>
                 <Text strong>Использование горячих клавиш в этом периоде не записывалось</Text>
                 <Text type='secondary'>
                     Горячие клавиши и действия мышью записываются со дня запуска нового учёта действий.
@@ -61,6 +68,14 @@ function KeyboardMouseCard({
         const hotkeys = formatCount(figures.hotkey_actions);
         const total = formatCount(figures.hotkey_actions + figures.mouse_actions);
         const most = Math.max(1, ...figures.top_hotkeys.map((row) => row.actions));
+        // the name and keys columns take the longest name and keys shown (keyboard-mouse.scss caps them, shortening
+        // a name or keys only beyond that)
+        const shown = figures.top_hotkeys.map((row) => hotkeyLabel(row.action, labels));
+        const longest = (key: 'name' | 'keys'): number => Math.max(0, ...shown.map((label) => label[key].length));
+        const columns = {
+            [HOTKEY_NAME_WIDTH]: `${longest('name') + 2}ch`,
+            [HOTKEY_KEYS_WIDTH]: `${longest('keys') + 2}ch`,
+        } as React.CSSProperties;
         body = (
             <div className='cvat-team-analytics-keyboard-body'>
                 <div className='cvat-team-analytics-keyboard-totals'>
@@ -94,15 +109,15 @@ function KeyboardMouseCard({
                     >
                         <div style={{ width: `${Math.round((figures.hotkey_share ?? 0) * 1000) / 10}%` }} />
                     </div>
-                    <Text type='secondary'>
+                    <p className='cvat-team-analytics-keyboard-note'>
                         Действие мышью — это щелчок по кнопке, меню или элементу боковой панели. Щелчки по
                         самому холсту — это рисование и правка, поэтому с горячими клавишами они не сравниваются.
-                    </Text>
+                    </p>
                 </div>
                 <div className='cvat-team-analytics-keyboard-top'>
-                    <Text strong>Самые частые горячие клавиши</Text>
+                    <div className='cvat-team-analytics-keyboard-top-title'>Самые частые горячие клавиши</div>
                     {figures.top_hotkeys.length ? (
-                        <ul className='cvat-team-analytics-hotkeys'>
+                        <ul className='cvat-team-analytics-hotkeys' style={columns}>
                             {figures.top_hotkeys.map((row) => {
                                 const label = hotkeyLabel(row.action, labels);
                                 return (
@@ -129,9 +144,9 @@ function KeyboardMouseCard({
                             })}
                         </ul>
                     ) : (
-                        <Text type='secondary' className='cvat-team-analytics-hotkeys-none'>
+                        <div className='cvat-team-analytics-hotkeys-none cvat-team-analytics-empty'>
                             В этом периоде нет действий горячими клавишами
-                        </Text>
+                        </div>
                     )}
                     {figures.rest.count > 0 ? (
                         <div className='cvat-team-analytics-hotkeys-rest'>
@@ -143,7 +158,7 @@ function KeyboardMouseCard({
                                 ])}
                             </span>
                             {' '}
-                            <span>{formatCount(figures.rest.actions)}</span>
+                            <span className='cvat-team-analytics-value'>{formatCount(figures.rest.actions)}</span>
                         </div>
                     ) : null}
                     {figures.rest.count > 0 ? (
@@ -154,16 +169,13 @@ function KeyboardMouseCard({
         );
     }
     return (
-        <section className='cvat-team-analytics-card cvat-team-analytics-keyboard'>
-            <div className='cvat-team-analytics-card-header'>
-                <Text strong>Клавиатура и мышь</Text>
-                {recorded ? <FullViewButton onClick={onFullView} /> : null}
-            </div>
-            <Text type='secondary'>
-                Действия горячими клавишами в сравнении с действиями мышью по элементам управления
-            </Text>
-            {body}
-        </section>
+        <Section
+            id='keyboard'
+            className='cvat-team-analytics-keyboard'
+            actions={recorded && onFullView ? <FullViewButton onClick={onFullView} /> : null}
+        >
+            <div className='cvat-team-analytics-card'>{body}</div>
+        </Section>
     );
 }
 

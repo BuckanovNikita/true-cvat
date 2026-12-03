@@ -4,6 +4,7 @@ const test = require('node:test');
 const { loadPage, render, text } = require('./helper.cjs');
 
 const View = loadPage('team-analytics-view.tsx').default;
+const Card = loadPage('cards/working-time-over-period-card.tsx').default;
 const HOUR = 3600000;
 
 function days(first, count, hours = () => 1) {
@@ -30,9 +31,71 @@ function chart(series) {
 test('a week shows one bar per day with every value and every day readable without hovering', () => {
     const { text: shown, bars, labels } = chart({ unit: 'day', buckets: days('2026-11-07', 7, (i) => [0, 0, 2.5, 8, 7.25, 6, 1][i]) });
     assert.match(shown, /Рабочее время по дням/);
-    assert.deepEqual(bars.map((bar) => bar.caption), ['0,0', '0,0', '2,5', '8,0', '7,3', '6,0', '1,0']);
+    // a day without working time has no caption (and no bar); its hover text still says so
+    assert.deepEqual(bars.map((bar) => bar.caption), ['', '', '2,5', '8,0', '7,3', '6,0', '1,0']);
+    assert.equal(bars[0].title, '7 нояб.: 0,00 ч');
     assert.deepEqual(labels, ['7\u00a0нояб.', '8\u00a0нояб.', '9\u00a0нояб.', '10\u00a0нояб.', '11\u00a0нояб.', '12\u00a0нояб.', '13\u00a0нояб.']);
     assert.equal(bars[3].title, '10\u00a0нояб.: 8,00\u00a0ч');
+});
+
+test('a day whose value shows as zero has no caption; its hover text still gives it', () => {
+    // one minute of work: 0,0 h at one decimal
+    const { bars } = chart({ unit: 'day', buckets: days('2026-11-07', 7, (i) => [0, 1 / 60, 2.5, 8, 7.25, 6, 1][i]) });
+    assert.deepEqual(bars.map((bar) => bar.caption), ['', '', '2,5', '8,0', '7,3', '6,0', '1,0']);
+    assert.equal(bars[1].title, '8\u00a0нояб.: 0,02\u00a0ч');
+    // three minutes round up to 0,1 h: a caption
+    const { bars: some } = chart({ unit: 'day', buckets: days('2026-11-07', 7, (i) => [0, 0.05, 1, 1, 1, 1, 1][i]) });
+    assert.equal(some[1].caption, '0,1');
+});
+
+test('a period without any working time shows the empty state in place of the plot', () => {
+    const series = { unit: 'day', buckets: days('2026-11-07', 7, () => 0) };
+    const { html, text: shown, bars } = chart(series);
+    assert.match(shown, /Рабочее время по дням/, 'the card keeps its header');
+    assert.match(shown, /В этом периоде нет работы в заданиях/);
+    assert.equal(bars.length, 0);
+    assert.doesNotMatch(html, /cvat-team-analytics-time-plot|cvat-team-analytics-time-label|cvat-team-analytics-time-scale/);
+    // the chart alone in its full view says the same
+    const large = render(Card, { series, large: true });
+    assert.match(large, /cvat-team-analytics-time-chart-large/);
+    assert.match(text(large), /^В этом периоде нет работы в заданиях$/);
+    assert.doesNotMatch(large, /cvat-team-analytics-time-plot/);
+});
+
+test('operations without any working time are job work: the series is drawn at zero, not called a period without work', () => {
+    const series = { unit: 'day', buckets: days('2026-11-07', 7, () => 0) };
+    const row = (operation, objects) => ({
+        operation, objects, timed_objects: 0, time_ms: 0, average_ms: null, share: null,
+    });
+    const operations = {
+        legacy: false,
+        working_time_ms: 0,
+        active_time_ms: 0,
+        rows: [row('creation', 5), row('alignment', 0), row('class_change', 0), row('deletion', 0), row('other', 0)],
+    };
+    const html = render(View, {
+        organization: 'team-org',
+        state: { kind: 'ready', overview: { by_annotator: { rows: [] }, time_series: series, operations } },
+    });
+    const card = html.match(/<section class="cvat-team-analytics-card cvat-team-analytics-time-chart">.*?<\/section>/s)[0];
+    assert.match(card, /cvat-team-analytics-time-plot/);
+    assert.equal([...card.matchAll(/cvat-team-analytics-time-fill" style="height:0%/g)].length, 7);
+    assert.doesNotMatch(text(card), /В этом периоде нет работы в заданиях/);
+    // the same figures with no operation at all: no job work, the empty state
+    const none = render(View, {
+        organization: 'team-org',
+        state: {
+            kind: 'ready',
+            overview: {
+                by_annotator: { rows: [] },
+                time_series: series,
+                operations: { ...operations, rows: operations.rows.map((item) => ({ ...item, objects: 0 })) },
+            },
+        },
+    });
+    const empty = none.match(/<section class="cvat-team-analytics-card cvat-team-analytics-time-chart">.*?<\/section>/s)[0];
+    assert.match(text(empty), /В этом периоде нет работы в заданиях/);
+    assert.doesNotMatch(empty, /cvat-team-analytics-time-plot/);
 });
 
 test('two weeks still show values on the bars and label every other day, today included', () => {
