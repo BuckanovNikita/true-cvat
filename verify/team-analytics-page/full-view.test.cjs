@@ -254,9 +254,17 @@ test('every chart on the overview has a Full view button', () => {
     const html = render(View, {
         organization: 'team-org', state: { kind: 'ready', overview: OVERVIEW }, address: WEEK, onAddressChange() {},
     });
-    const cards = [...html.matchAll(/<section class="cvat-team-analytics-card ([^" ]+)[^"]*"[^>]*>(.*?)<\/section>/g)]
-        .filter((match) => match[2].includes('cvat-team-analytics-full-view-button'))
-        .map((match) => match[1]);
+    // a card is named by its own root class, whatever its element: a card, or the section of the page that
+    // holds a single card (its card inside has no class of its own)
+    const page = document.createElement('template');
+    page.innerHTML = html;
+    const cards = [...page.content.querySelectorAll('.cvat-team-analytics-card, .cvat-team-analytics-section')]
+        .map((root) => ({
+            name: [...root.classList].find((value) => !/^cvat-team-analytics-(card|section|pending)/.test(value)),
+            button: root.querySelector('.cvat-team-analytics-full-view-button') !== null,
+        }))
+        .filter((root) => root.name && root.button)
+        .map((root) => root.name);
     assert.deepEqual(cards, [
         'cvat-team-analytics-time-chart', 'cvat-team-analytics-split', 'cvat-team-analytics-operations',
         'cvat-team-analytics-creation-methods', 'cvat-team-analytics-working-time-by-project',

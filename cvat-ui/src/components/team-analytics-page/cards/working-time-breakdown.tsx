@@ -14,6 +14,7 @@ import {
     BarPart, OPERATION_LOOKS, operationParts, splitParts,
 } from '../operations';
 import { FullViewButton, ShowAllButton } from '../full-view-button';
+import { CardHeader } from '../card-header';
 
 export interface BreakdownRow {
     id: number;
@@ -70,21 +71,23 @@ function barParts(row: BreakdownRow, legacy: boolean): BarPart[] {
 }
 
 // Working time per annotator or project, in the order the service gives (largest first), with the
-// rows not shown as one line. Each bar is split by operation in the full view's colours; the legend
-// sits inside the card.
+// rows not shown as one line, pinned to the card's bottom. Each bar is split by operation in the full view's
+// colours; the legend sits under the header. The people section's description says a row sets the filter.
 export default function WorkingTimeBreakdown({
     kind, title, subtitle, rows, rest, legacy = false, selected = null, onPick, onFullView,
 }: Props): JSX.Element {
     const largest = rows.reduce((max, row) => Math.max(max, row.working_time_ms), 0);
     return (
         <section className={`cvat-team-analytics-card cvat-team-analytics-working-time-by-${kind}`}>
-            <div className='cvat-team-analytics-card-header'>
-                <Text strong>{title}</Text>
-                <Text type='secondary' className='cvat-team-analytics-breakdown-period'>{subtitle}</Text>
-                <FullViewButton onClick={onFullView} />
-            </div>
-            <div className='cvat-team-analytics-breakdown-legend'>
-                <span className='cvat-team-analytics-breakdown-legend-items'>
+            <CardHeader
+                title={title}
+                subtitle={subtitle}
+                subtitleClassName='cvat-team-analytics-breakdown-period'
+                action={<FullViewButton onClick={onFullView} />}
+            />
+            {/* the legend names the parts of the bars: none without a row */}
+            {rows.length > 0 ? (
+                <div className='cvat-team-analytics-breakdown-legend'>
                     {splitParts(legacy).map((key) => (
                         <span key={key} className='cvat-team-analytics-breakdown-legend-item'>
                             <span
@@ -94,9 +97,8 @@ export default function WorkingTimeBreakdown({
                             {OPERATION_LOOKS[key].name}
                         </span>
                     ))}
-                </span>
-                {onPick ? <Text type='secondary'>Выберите строку, чтобы отфильтровать всю страницу</Text> : null}
-            </div>
+                </div>
+            ) : null}
             {rows.length === 0 ? (
                 <Text type='secondary' className='cvat-team-analytics-empty'>В этом периоде нет работы в заданиях</Text>
             ) : rows.map((row) => (

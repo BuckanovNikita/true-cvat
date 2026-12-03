@@ -2,30 +2,95 @@
 //
 // SPDX-License-Identifier: MIT
 
-@import 'base';
+@import 'tokens';
 
-// The page header's Settings button: 36px tall like the filter row's controls
+// The page header's Settings button: a 32px control like the filter row's
 .cvat-team-analytics-header .cvat-team-analytics-settings-button {
     box-sizing: border-box;
-    height: 36px;
+    height: $ta-control-height;
+    padding: 0 $ta-cell-padding-x;
+    border-color: $ta-control-border;
+    border-radius: $ta-radius;
+    color: $ta-text;
+    font-size: $ta-font-md;
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+        border-color: $ta-data;
+        color: $ta-data;
+    }
+
+    &:focus-visible {
+        @include ta-focus-ring;
+    }
 }
 
-// "Team Analytics settings" (settings-modal.tsx)
+// "Team Analytics settings" (settings-modal.tsx): one order of headings, the modal's title (16px), a section's
+// title (14px), a field's label (13px, muted)
+.cvat-team-analytics-settings-modal {
+    color: $ta-text;
+
+    .ant-modal-title {
+        color: $ta-text;
+        font-size: $ta-font-lg;
+        font-weight: $ta-weight-strong;
+        line-height: $ta-line-lg;
+    }
+
+    // the title stands apart from the first section's title: more than a section's own rhythm, less than the
+    // gap between sections
+    .ant-modal-header {
+        margin-bottom: $ta-gap;
+    }
+
+    .ant-modal-body {
+        display: flex;
+        flex-direction: column;
+        gap: $ta-section-gap - $grid-unit-size;
+        font-size: $ta-font-md;
+        line-height: $ta-line-md;
+    }
+
+    // the dialog's bordered controls (the picker, Cancel, Save) take the page's one control border and radius;
+    // antd keeps their hover, focus and disabled looks (its rules for those are more specific, or not matched)
+    .cvat-team-analytics-settings-picker .ant-select-selector {
+        border-color: $ta-control-border;
+        border-radius: $ta-radius;
+    }
+
+    .ant-modal-footer .ant-btn {
+        border-radius: $ta-radius;
+    }
+
+    .ant-modal-footer .ant-btn-default:where(:not(:disabled)) {
+        border-color: $ta-control-border;
+    }
+}
+
 .cvat-team-analytics-settings-section {
     display: flex;
     flex-direction: column;
-    gap: $grid-unit-size * 1.5;
+    gap: $ta-header-gap;
 }
 
 .cvat-team-analytics-settings-title {
+    @include ta-card-title;
+
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
 }
 
 .cvat-team-analytics-settings-text {
     margin: 0;
-    color: #595959;
+    color: $ta-text;
+    font-size: $ta-font-md;
+    line-height: $ta-line-md;
+}
+
+// how and when a change applies: a note under the section
+.cvat-team-analytics-settings-applies {
+    color: $ta-text-muted;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-sm;
 }
 
 .cvat-team-analytics-settings-loading,
@@ -33,6 +98,7 @@
     display: flex;
     align-items: center;
     gap: $grid-unit-size;
+    color: $ta-text-muted;
 }
 
 .cvat-team-analytics-settings-accounts {
@@ -41,8 +107,8 @@
     padding: 0;
     overflow-y: auto;
     list-style: none;
-    border: 1px solid $border-color-1;
-    border-radius: $border-radius-base;
+    border: 1px solid $ta-line;
+    border-radius: $ta-radius;
 }
 
 .cvat-team-analytics-settings-account {
@@ -50,10 +116,10 @@
     align-items: center;
     justify-content: space-between;
     gap: $grid-unit-size;
-    padding: $grid-unit-size * 0.5 $grid-unit-size * 0.5 $grid-unit-size * 0.5 $grid-unit-size * 1.5;
+    padding: 4px 4px 4px $ta-cell-padding-x;
 
     & + & {
-        border-top: 1px solid $border-color-1;
+        border-top: 1px solid $ta-line;
     }
 }
 
@@ -64,18 +130,28 @@
     white-space: nowrap;
 }
 
+// the icon buttons (remove, close) are muted like antd's own close button; antd darkens them on hover
+.cvat-team-analytics-settings-remove:where(:not(:disabled)),
+.cvat-team-analytics-settings-close:where(:not(:disabled)) {
+    color: $ta-text-muted;
+}
+
 .cvat-team-analytics-settings-account-deleted .cvat-team-analytics-settings-account-name {
-    color: #595959;
+    color: $ta-text-muted;
     font-style: italic;
 }
 
 .cvat-team-analytics-settings-empty {
-    color: #595959;
+    color: $ta-text-muted;
 }
 
+// a field's label sits 4px above its field, closer than the section's rhythm
 .cvat-team-analytics-settings-picker-label {
-    margin-bottom: -$grid-unit-size;
-    font-weight: 600;
+    margin-bottom: 4px - $ta-header-gap;
+    color: $ta-text-muted;
+    font-size: $ta-font-sm;
+    font-weight: $ta-weight-regular;
+    line-height: $ta-line-sm;
 }
 
 .cvat-team-analytics-settings-picker {
@@ -88,15 +164,13 @@
 }
 
 .cvat-team-analytics-settings-search-failed {
-    color: #a8071a;
+    color: $ta-error-text;
 }
 
 .cvat-team-analytics-settings-error {
-    padding: $grid-unit-size $grid-unit-size * 1.5;
-    border: 1px solid #ffccc7;
-    border-radius: $border-radius-base;
-    background: #fff2f0;
-    color: #a8071a;
+    @include ta-notice($ta-error-line, $ta-error-fill);
+
+    color: $ta-error-text;
 }
 
 // the modal's own close button (see settings-modal.tsx), where antd puts its own: the top right corner
@@ -105,8 +179,8 @@
 
     .cvat-team-analytics-settings-close {
         position: absolute;
-        top: 16px;
-        right: 16px;
+        top: $ta-gap;
+        right: $ta-gap;
 
         // the modal lets clicks through everywhere but its content
         pointer-events: auto;

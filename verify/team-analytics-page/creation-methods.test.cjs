@@ -8,6 +8,7 @@ const {
 
 const View = loadPage('team-analytics-view.tsx').default;
 const service = loadPage('service.ts');
+const { formatSeconds } = loadPage('format.ts');
 const HOUR = 3600000;
 
 function operations(shapes, creationAverage = 3750) {
@@ -117,6 +118,36 @@ test('a method without a measured time or without creations shows no average or 
 test('the headline average time shows the per-method averages beneath it', () => {
     assert.equal(text(card(render(View, BOXES), 'cvat-team-analytics-average-creation')),
         'Ср. время на бокс 3,8 с нарисовано 6,2 с · вставлено 1,5 с · распространено 0,8 с');
+});
+
+test('the per-method line breaks only between methods: each method and its time are one part', () => {
+    const root = document.createElement('div');
+    root.innerHTML = render(View, BOXES);
+    const note = root.querySelector('.cvat-team-analytics-average-creation .cvat-team-analytics-headline-note');
+    const seconds = (ms) => formatSeconds(ms);
+    assert.equal(note.textContent,
+        `нарисовано ${seconds(6200)} · вставлено ${seconds(1500)} · распространено ${seconds(800)}`);
+    const parts = [...note.querySelectorAll('.cvat-team-analytics-headline-note-part')].map((part) => part.textContent);
+    assert.deepEqual(parts, [
+        `нарисовано ${seconds(6200)}`, `· вставлено ${seconds(1500)}`, `· распространено ${seconds(800)}`,
+    ]);
+});
+
+test('a method without objects draws no bar but keeps its row', () => {
+    const html = render(View, ready({
+        operations: operations('bounding_boxes'),
+        creation_methods: {
+            ...creationMethods('bounding_boxes'),
+            rows: [method('drawn', 600, 6200, 0.75), method('pasted', 200, 1500, 0.25), method('propagated', 0, null, 0)],
+        },
+    }));
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    const rows = [...root.querySelectorAll('.cvat-team-analytics-creation-methods .cvat-team-analytics-method-row')];
+    assert.deepEqual(rows.map((row) => row.querySelector('.cvat-team-analytics-operation-name').textContent),
+        ['Нарисовано', 'Вставлено', 'Распространено']);
+    assert.deepEqual(rows.map((row) => row.querySelector('.cvat-team-analytics-method-bar').hidden), [false, false, true]);
+    assert.equal(text(rows[2].outerHTML), 'Распространено 0 0% —');
 });
 
 test('without creation methods the headline keeps its plain line and no methods card is shown', () => {

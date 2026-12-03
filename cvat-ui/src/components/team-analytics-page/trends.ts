@@ -13,8 +13,10 @@ import { shapeWording } from './shapes';
 
 export const MAX_COMPARED = 5;
 
-// one colour per slot; the scope's own line uses slot 0
-export const LINE_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'];
+// One colour per slot; the scope's own line uses slot 0, a neutral dark slate. A line stands for a person or a
+// project, so no slot takes an operation colour (operations.ts), and the hues were picked to stay apart from those
+// and from each other. Each has at least 3:1 contrast on white (trends.test.cjs checks it).
+export const LINE_COLORS = ['#2b3645', '#be296a', '#62359c', '#7d3f17', '#af75a9'];
 
 export interface Compared {
     id: number;

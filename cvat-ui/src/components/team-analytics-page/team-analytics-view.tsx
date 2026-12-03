@@ -19,7 +19,12 @@ import { projectName } from './format';
 import TeamAnalyticsErrorPanel from './error-panel';
 import PeriodControl, { periodLabel } from './period-control';
 import { FreshnessStamp, StaleWarning } from './freshness';
-import { HistoryProgress, NotProcessedNotice, TrendsGate } from './history';
+import {
+    HistoryProgress, NotProcessedNotice, TrendsGate, trendsHeldBack,
+} from './history';
+import {
+    PICK_ROW_HINT, Section, SectionId, SectionNav, sectionInfo,
+} from './section';
 import FilterChips from './filter-chips';
 import WorkingTimeByAnnotatorCard from './cards/working-time-by-annotator-card';
 import WorkingTimeByProjectCard from './cards/working-time-by-project-card';
@@ -31,6 +36,7 @@ import WorkingTimeSplitCard from './cards/working-time-split-card';
 import OperationsTableCard from './cards/operations-table-card';
 import KeyboardMouseCard from './cards/keyboard-mouse-card';
 import { HotkeyLabels } from './hotkeys';
+import { hasNoJobWork } from './operations';
 import CreationMethodsCard from './cards/creation-methods-card';
 import { LegacyNotices } from './legacy-notice';
 import ShapeSwitch from './shape-switch';
@@ -146,6 +152,8 @@ export default function TeamAnalyticsView({
     }
 
     let content: JSX.Element;
+    // the sections of the ready overview, for the strip under the filter row; none elsewhere
+    let sections: SectionId[] = [];
     if (state.kind === 'loading') {
         content = <Spin className='cvat-team-analytics-loading' size='large' />;
     } else if (state.kind === 'error') {
@@ -188,70 +196,103 @@ export default function TeamAnalyticsView({
         content = (
             <div className={`cvat-team-analytics-full${pending ? ' cvat-team-analytics-pending' : ''}`} aria-busy={pending}>
                 <LegacyNotices operations={overview.operations} timeZone={timeZone} />
-                {address.view.startsWith('trend-') ? <TrendsGate history={status?.history}>{full}</TrendsGate> : full}
+                {address.view.startsWith('trend-') ? (
+                    <TrendsGate history={status?.history} bare>{full}</TrendsGate>
+                ) : full}
             </div>
         );
     } else {
         const { overview } = state;
         const annotatorRest = overview.by_annotator.rest?.count ?? 0;
         const shownPeriod = periodLabel(shownAddress(overview.period, address), latestMonth);
+        const hasSummary = !!(overview.headline || overview.sessions || overview.operations || overview.time_series);
+        const hasTime = !!(overview.operations || overview.creation_methods);
+        const hasKeyboard = !!(overview.input || overview.operations?.legacy);
+        // the trends card renders its own section; while trends are held back the gate renders it
+        const hasTrends = !!renderTrends || trendsHeldBack(status?.history);
+        const people = sectionInfo('people');
+        // a row of either chart sets the page's filter (only with an address to write it to)
+        const canPick = !!onAddressChange &&
+            (overview.by_annotator.rows.length > 0 || (overview.by_project?.rows.length ?? 0) > 0);
+        sections = [
+            hasSummary ? 'summary' : null, hasTime ? 'time' : null, 'people', hasKeyboard ? 'keyboard' : null,
+            hasTrends ? 'trends' : null, renderDetails ? 'details' : null,
+        ].filter((id): id is SectionId => id !== null);
         content = (
             <div
                 className={`cvat-team-analytics-cards${pending ? ' cvat-team-analytics-pending' : ''}`}
                 aria-busy={pending}
             >
                 <LegacyNotices operations={overview.operations} timeZone={timeZone} />
-                {overview.headline ? (
-                    <AnnotatorsCard
-                        annotators={overview.headline.annotators}
-                        projects={overview.headline.projects}
-                        of={filters.annotator === null ? null : overview.by_annotator.rows.length + annotatorRest}
-                        projectSelected={filters.project !== null}
-                    />
+                {hasSummary ? (
+                    <Section id='summary'>
+                        {overview.headline ? (
+                            <AnnotatorsCard
+                                annotators={overview.headline.annotators}
+                                projects={overview.headline.projects}
+                                of={filters.annotator === null ?
+                                    null : overview.by_annotator.rows.length + annotatorRest}
+                                projectSelected={filters.project !== null}
+                            />
+                        ) : null}
+                        {overview.sessions ? <SessionsCard figures={overview.sessions} /> : null}
+                        {overview.operations ? (
+                            <CreationHeadlineCards figures={overview.operations} methods={overview.creation_methods} />
+                        ) : null}
+                        {overview.time_series ? (
+                            <WorkingTimeOverPeriodCard
+                                series={overview.time_series}
+                                jobWork={!!overview.operations && !hasNoJobWork(overview.operations)}
+                                onFullView={open('time')}
+                            />
+                        ) : null}
+                    </Section>
                 ) : null}
-                {overview.sessions ? <SessionsCard figures={overview.sessions} /> : null}
-                {overview.operations ? (
-                    <CreationHeadlineCards figures={overview.operations} methods={overview.creation_methods} />
+                {hasTime ? (
+                    <Section id='time'>
+                        {overview.operations ? (
+                            <WorkingTimeSplitCard figures={overview.operations} onFullView={open('split')} />
+                        ) : null}
+                        {overview.operations ? (
+                            <OperationsTableCard figures={overview.operations} onFullView={open('operations')} />
+                        ) : null}
+                        {overview.creation_methods ? (
+                            <CreationMethodsCard
+                                methods={overview.creation_methods}
+                                legacy={!!overview.operations?.legacy}
+                                savedBoxes={overview.saved_boxes}
+                                onFullView={open('methods')}
+                            />
+                        ) : null}
+                    </Section>
                 ) : null}
-                {overview.time_series ? (
-                    <WorkingTimeOverPeriodCard series={overview.time_series} onFullView={open('time')} />
-                ) : null}
-                {overview.operations ? (
-                    <WorkingTimeSplitCard figures={overview.operations} onFullView={open('split')} />
-                ) : null}
-                {overview.operations ? (
-                    <OperationsTableCard figures={overview.operations} onFullView={open('operations')} />
-                ) : null}
-                {overview.creation_methods ? (
-                    <CreationMethodsCard
-                        methods={overview.creation_methods}
-                        legacy={!!overview.operations?.legacy}
-                        savedBoxes={overview.saved_boxes}
-                        onFullView={open('methods')}
-                    />
-                ) : null}
-                {overview.by_project ? (
-                    <WorkingTimeByProjectCard
-                        rows={overview.by_project.rows}
-                        rest={overview.by_project.rest}
-                        legacy={!!overview.by_project.legacy}
-                        names={projectNames}
-                        selected={filters.project}
-                        onPick={pick('project')}
+                <Section
+                    id='people'
+                    description={canPick ? `${people.description} ${PICK_ROW_HINT}` : people.description}
+                >
+                    {overview.by_project ? (
+                        <WorkingTimeByProjectCard
+                            rows={overview.by_project.rows}
+                            rest={overview.by_project.rest}
+                            legacy={!!overview.by_project.legacy}
+                            names={projectNames}
+                            selected={filters.project}
+                            onPick={pick('project')}
+                            periodLabel={shownPeriod}
+                            onFullView={open('projects')}
+                        />
+                    ) : null}
+                    <WorkingTimeByAnnotatorCard
+                        rows={overview.by_annotator.rows}
+                        rest={overview.by_annotator.rest}
+                        legacy={!!overview.by_annotator.legacy}
+                        selected={filters.annotator}
+                        onPick={pick('annotator')}
                         periodLabel={shownPeriod}
-                        onFullView={open('projects')}
+                        onFullView={open('annotators')}
                     />
-                ) : null}
-                <WorkingTimeByAnnotatorCard
-                    rows={overview.by_annotator.rows}
-                    rest={overview.by_annotator.rest}
-                    legacy={!!overview.by_annotator.legacy}
-                    selected={filters.annotator}
-                    onPick={pick('annotator')}
-                    periodLabel={shownPeriod}
-                    onFullView={open('annotators')}
-                />
-                {overview.input || overview.operations?.legacy ? (
+                </Section>
+                {hasKeyboard ? (
                     <KeyboardMouseCard
                         figures={overview.input ?? null}
                         legacy={!!overview.operations?.legacy}
@@ -282,12 +323,14 @@ export default function TeamAnalyticsView({
         <div className='cvat-team-analytics-page' lang='ru'>
             <div className='cvat-team-analytics-header'>
                 <div className='cvat-team-analytics-heading'>
-                    <Title level={4}>Team Analytics</Title>
-                    <Text type='secondary'>
+                    <Title level={4} className='cvat-team-analytics-title'>Team Analytics</Title>
+                    <Text type='secondary' className='cvat-team-analytics-scope'>
                         {scopeLabel(organization)}
                         {' · работа в заданиях'}
                     </Text>
                 </div>
+                {refresh ? <FreshnessStamp refresh={refresh} timeZone={timeZone} /> : null}
+                {/* the Settings button stays the header's last child */}
                 {showSettings ? (
                     <Button
                         className='cvat-team-analytics-settings-button'
@@ -328,9 +371,9 @@ export default function TeamAnalyticsView({
                         ].join('|')}
                         projectNameOf={(id) => projectName(id, projectNames)}
                     />
-                    {refresh ? <FreshnessStamp refresh={refresh} timeZone={timeZone} /> : null}
                 </div>
             ) : null}
+            <SectionNav sections={sections} />
             {refresh ? <StaleWarning refresh={refresh} timeZone={timeZone} /> : null}
             <HistoryProgress history={history} />
             {content}

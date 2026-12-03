@@ -12,6 +12,7 @@ import {
 } from '../format';
 import { plural } from '../plural';
 import { Term, TERM_LABELS } from '../definitions';
+import { Section } from '../section';
 
 interface Props {
     // null until the first answer
@@ -41,6 +42,10 @@ function rowName(row: DetailsRow, by: DetailsKind, names: ProjectNames): string 
     return row.user_name || `Аннотатор #${row.id}`;
 }
 
+function hotkeyShare(row: DetailsRow): string {
+    return row.hotkey_share === null ? MISSING : formatShare(row.hotkey_share);
+}
+
 function pagerLabel(details: Details): string {
     const first = (details.page - 1) * details.page_size + 1;
     return `${first}–${first + details.rows.length - 1} из ${formatCount(details.total)}`;
@@ -62,150 +67,154 @@ function DetailsTableCard({
 
     let body: JSX.Element | null = null;
     if (!details) {
-        body = failed ? <p className='cvat-team-analytics-details-note'>Не удалось загрузить подробности.</p> : null;
+        body = failed ? <p className='cvat-team-analytics-empty'>Не удалось загрузить подробности.</p> : null;
     } else if (details.processed === false) {
-        body = <p className='cvat-team-analytics-details-note'>Этот период ещё не обработан.</p>;
+        body = <p className='cvat-team-analytics-empty'>Этот период ещё не обработан.</p>;
     } else if (details.total === 0) {
         body = (
-            <p className='cvat-team-analytics-details-note'>
+            <p className='cvat-team-analytics-empty'>
                 {search.trim() ? 'По этому запросу ничего не найдено.' : 'В этом периоде нет работы в заданиях'}
             </p>
         );
     }
 
     return (
-        <section
-            className={`cvat-team-analytics-card cvat-team-analytics-details${pending ? ' cvat-team-analytics-pending' : ''}`}
-            aria-busy={pending}
+        <Section
+            id='details'
+            className='cvat-team-analytics-details'
+            busy={pending}
+            actions={(
+                <>
+                    <div role='group' aria-label='Строки таблицы' className='cvat-team-analytics-details-segments'>
+                        {KINDS.map((option) => (
+                            <button
+                                key={option.key}
+                                type='button'
+                                aria-pressed={option.key === by}
+                                onClick={() => onBy?.(option.key)}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
+                    <input
+                        type='search'
+                        className='cvat-team-analytics-details-search'
+                        aria-label={finding ? 'Найти проект' : 'Найти аннотатора'}
+                        placeholder={finding ? 'Найти проект' : 'Найти аннотатора'}
+                        value={search}
+                        onChange={(event) => onSearch?.(event.target.value)}
+                    />
+                </>
+            )}
         >
-            <div className='cvat-team-analytics-details-header'>
-                <h2 className='cvat-team-analytics-details-title'>Подробности</h2>
-                <div role='group' aria-label='Строки таблицы' className='cvat-team-analytics-trends-segments'>
-                    {KINDS.map((option) => (
-                        <button
-                            key={option.key}
-                            type='button'
-                            aria-pressed={option.key === by}
-                            onClick={() => onBy?.(option.key)}
-                        >
-                            {option.label}
-                        </button>
-                    ))}
-                </div>
-                <input
-                    type='search'
-                    className='cvat-team-analytics-details-search'
-                    aria-label={finding ? 'Найти проект' : 'Найти аннотатора'}
-                    placeholder={finding ? 'Найти проект' : 'Найти аннотатора'}
-                    value={search}
-                    onChange={(event) => onSearch?.(event.target.value)}
-                />
-                <span className='cvat-team-analytics-details-hint'>Отсортировано по рабочему времени</span>
-            </div>
-            {failed && details ? (
-                <p className='cvat-team-analytics-details-note'>
-                    Не удалось обновить подробности; в таблице данные для прежнего выбора.
-                </p>
-            ) : null}
-            {shown && shown.total > 0 ? (
-                <div className='cvat-team-analytics-table-scroll'>
-                    <table className='cvat-team-analytics-table cvat-team-analytics-details-table'>
-                        <thead>
-                            <tr>
-                                <th className='cvat-team-analytics-details-name'>
-                                    {projects ? 'Проект' : 'Аннотатор'}
-                                </th>
-                                <th>{projects ? 'Аннотаторы' : 'Проекты'}</th>
-                                <th><Term name='session'>Сессии</Term></th>
-                                <th><Term name='working_time'>Рабочее время</Term></th>
-                                <th>Нарисовано</th>
-                                <th>Вставлено</th>
-                                <th>Распространено</th>
-                                <th>{legacy ? 'Сохранённые боксы' : <Term name='model'>{TERM_LABELS.model}</Term>}</th>
-                                <th>Подгонки</th>
-                                <th>Смены класса</th>
-                                <th>Удаления</th>
-                                <th><Term name='time_per_operation'>Ср. время создания</Term></th>
-                                <th>Доля горячих клавиш</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {shown.rows.map((row) => {
-                                const name = rowName(row, projects ? 'projects' : 'annotators', projectNames);
-                                const on = row.id === selected;
-                                return (
-                                    <tr
-                                        key={row.id}
-                                        className={`cvat-team-analytics-details-row${on ? ' cvat-team-analytics-details-selected' : ''}`}
-                                        onClick={() => onPick?.(row.id)}
-                                    >
-                                        <th scope='row' className='cvat-team-analytics-details-name'>
-                                            <button type='button' aria-pressed={on} title={name}>{name}</button>
+            {/* before the first answer the card has nothing to show: no blank card under the header */}
+            {details || failed ? (
+                <div className='cvat-team-analytics-card'>
+                    {failed && details ? (
+                        <p className='cvat-team-analytics-details-stale' role='status'>
+                            Не удалось обновить подробности; в таблице данные для прежнего выбора.
+                        </p>
+                    ) : null}
+                    {shown && shown.total > 0 ? (
+                        <div className='cvat-team-analytics-table-scroll'>
+                            <table className='cvat-team-analytics-table cvat-team-analytics-details-table'>
+                                <thead>
+                                    <tr>
+                                        <th className='cvat-team-analytics-details-name'>
+                                            {projects ? 'Проект' : 'Аннотатор'}
                                         </th>
-                                        <td>{formatCount((projects ? row.annotators : row.projects) ?? 0)}</td>
-                                        <td>{formatCount(row.sessions)}</td>
-                                        <td title={exactHours(row.working_time_ms)}>
-                                            {formatHours(row.working_time_ms)}
-                                        </td>
-                                        <td>{formatCount(row.drawn)}</td>
-                                        <td>{formatCount(row.pasted)}</td>
-                                        <td>{formatCount(row.propagated)}</td>
-                                        <td>{formatCount(legacy ? row.saved_boxes : row.model)}</td>
-                                        <td>{formatCount(row.alignments)}</td>
-                                        {legacy ? (
-                                            <td className='cvat-team-analytics-not-recorded'>{NOT_RECORDED}</td>
-                                        ) : (
-                                            <td>{formatCount(row.class_changes)}</td>
-                                        )}
-                                        <td>{formatCount(row.deletions)}</td>
-                                        <td>{formatSeconds(row.average_create_ms)}</td>
-                                        {legacy ? (
-                                            <td className='cvat-team-analytics-not-recorded'>{NOT_RECORDED}</td>
-                                        ) : (
-                                            <td>
-                                                {row.hotkey_share === null ? MISSING : formatShare(row.hotkey_share)}
-                                            </td>
-                                        )}
+                                        <th>{projects ? 'Аннотаторы' : 'Проекты'}</th>
+                                        <th><Term name='session'>Сессии</Term></th>
+                                        <th><Term name='working_time'>Рабочее время</Term></th>
+                                        <th>Нарисовано</th>
+                                        <th>Вставлено</th>
+                                        <th>Распространено</th>
+                                        <th>{legacy ? 'Сохранённые боксы' : <Term name='model'>{TERM_LABELS.model}</Term>}</th>
+                                        <th>Подгонки</th>
+                                        <th>Смены класса</th>
+                                        <th>Удаления</th>
+                                        <th><Term name='time_per_operation'>Ср. время создания</Term></th>
+                                        <th>Доля горячих клавиш</th>
                                     </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
-            ) : body}
-            {shown && shown.total > 0 ? (
-                <div className='cvat-team-analytics-details-pager'>
-                    <span>{pagerLabel(shown)}</span>
-                    {pages > 1 ? (
-                        <>
-                            <button
-                                type='button'
-                                disabled={shown.page <= 1}
-                                onClick={() => onPage?.(shown.page - 1)}
-                            >
-                                Назад
-                            </button>
-                            <button
-                                type='button'
-                                disabled={shown.page >= pages}
-                                onClick={() => onPage?.(shown.page + 1)}
-                            >
-                                Вперёд
-                            </button>
-                        </>
-                    ) : null}
-                    {shown.technical_accounts ? (
-                        <span className='cvat-team-analytics-details-hint'>
-                            {plural(shown.technical_accounts, [
-                                `${technical}${NBSP}техническая учётная запись не входит в списки аннотаторов`,
-                                `${technical}${NBSP}технические учётные записи не входят в списки аннотаторов`,
-                                `${technical}${NBSP}технических учётных записей не входят в списки аннотаторов`,
-                            ])}
-                        </span>
+                                </thead>
+                                <tbody>
+                                    {shown.rows.map((row) => {
+                                        const name = rowName(row, projects ? 'projects' : 'annotators', projectNames);
+                                        const on = row.id === selected;
+                                        return (
+                                            <tr
+                                                key={row.id}
+                                                className={`cvat-team-analytics-details-row${on ? ' cvat-team-analytics-details-selected' : ''}`}
+                                                onClick={() => onPick?.(row.id)}
+                                            >
+                                                <th scope='row' className='cvat-team-analytics-details-name'>
+                                                    <button type='button' aria-pressed={on} title={name}>{name}</button>
+                                                </th>
+                                                <td>{formatCount((projects ? row.annotators : row.projects) ?? 0)}</td>
+                                                <td>{formatCount(row.sessions)}</td>
+                                                <td title={exactHours(row.working_time_ms)}>
+                                                    {formatHours(row.working_time_ms)}
+                                                </td>
+                                                <td>{formatCount(row.drawn)}</td>
+                                                <td>{formatCount(row.pasted)}</td>
+                                                <td>{formatCount(row.propagated)}</td>
+                                                <td>{formatCount(legacy ? row.saved_boxes : row.model)}</td>
+                                                <td>{formatCount(row.alignments)}</td>
+                                                {legacy ? (
+                                                    <td className='cvat-team-analytics-not-recorded'>{NOT_RECORDED}</td>
+                                                ) : (
+                                                    <td>{formatCount(row.class_changes)}</td>
+                                                )}
+                                                <td>{formatCount(row.deletions)}</td>
+                                                <td>{formatSeconds(row.average_create_ms)}</td>
+                                                {legacy ? (
+                                                    <td className='cvat-team-analytics-not-recorded'>{NOT_RECORDED}</td>
+                                                ) : (
+                                                    <td>{hotkeyShare(row)}</td>
+                                                )}
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : body}
+                    {shown && shown.total > 0 ? (
+                        <div className='cvat-team-analytics-details-pager'>
+                            <span>{pagerLabel(shown)}</span>
+                            {pages > 1 ? (
+                                <>
+                                    <button
+                                        type='button'
+                                        disabled={shown.page <= 1}
+                                        onClick={() => onPage?.(shown.page - 1)}
+                                    >
+                                        Назад
+                                    </button>
+                                    <button
+                                        type='button'
+                                        disabled={shown.page >= pages}
+                                        onClick={() => onPage?.(shown.page + 1)}
+                                    >
+                                        Вперёд
+                                    </button>
+                                </>
+                            ) : null}
+                            {shown.technical_accounts ? (
+                                <span className='cvat-team-analytics-details-hint'>
+                                    {plural(shown.technical_accounts, [
+                                        `${technical}${NBSP}техническая учётная запись не входит в списки аннотаторов`,
+                                        `${technical}${NBSP}технические учётные записи не входят в списки аннотаторов`,
+                                        `${technical}${NBSP}технических учётных записей не входят в списки аннотаторов`,
+                                    ])}
+                                </span>
+                            ) : null}
+                        </div>
                     ) : null}
                 </div>
             ) : null}
-        </section>
+        </Section>
     );
 }
 

@@ -2,122 +2,202 @@
 //
 // SPDX-License-Identifier: MIT
 
-@import 'base';
+@import 'tokens';
 
-// Keyboard and mouse card (cards/keyboard-mouse-card.tsx) and the hotkey / mouse split of the operations table
-.cvat-team-analytics-keyboard {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-direction: column;
-    gap: $grid-unit-size;
-}
+// The section «Клавиатура и мышь» (cards/keyboard-mouse-card.tsx): one card, the figures, the share and the note at
+// the left (5 of 12), the most used hotkeys at the right; stacked on a card narrower than 900px. Both columns end
+// on the card's bottom: the note and the rest line take the leftover height above them.
+
+$keyboard-two-columns: 900px;
+
+// the name column: as wide as the longest name shown (keyboard-mouse-card.tsx sets it in `ch`), at most this share of
+// the row; only a name longer than that is shortened
+$hotkey-name-fallback: 184px;
+$hotkey-name-max: 40%;
+
+// the keys column: as wide as the longest keys shown (in `ch` of the row's text, which leaves room for the chip's
+// padding at 12px), at most this
+$hotkey-keys-fallback: 88px;
+$hotkey-keys-max: 120px;
+$hotkey-value-width: 72px;
+$hotkey-row-height: 28px;
+$keyboard-share-height: 8px;
 
 .cvat-team-analytics-keyboard-body {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $grid-unit-size * 2 $grid-unit-size * 6;
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $ta-section-gap;
 }
 
-.cvat-team-analytics-keyboard-totals {
-    flex: 1 1 320px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: $grid-unit-size * 1.5;
-}
-
-.cvat-team-analytics-keyboard-figures {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $grid-unit-size $grid-unit-size * 4;
-}
-
-.cvat-team-analytics-keyboard-value {
-    font-size: 24px;
-    font-weight: 600;
-}
-
-.cvat-team-analytics-keyboard-share {
-    height: 8px;
-    border-radius: 4px;
-    background: #cde2fb;
-
-    > div {
-        height: 8px;
-        border-radius: 4px;
-        background: #2a78d6;
+// the card always spans the whole overview, so the overview's width is the card's
+@container ta-cards (width >= #{$keyboard-two-columns}) {
+    .cvat-team-analytics-keyboard-body {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        column-gap: $ta-section-gap * 1.25;
     }
 }
 
+.cvat-team-analytics-keyboard-totals,
 .cvat-team-analytics-keyboard-top {
-    flex: 1.4 1 420px;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
 }
 
+// the four figures, two by two; a label that wraps keeps its figure on the line of its neighbour's
+.cvat-team-analytics-keyboard-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: $ta-section-gap * 0.75 $ta-gap * 1.5;
+}
+
+.cvat-team-analytics-keyboard-label {
+    color: $ta-text-muted;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-sm;
+}
+
+.cvat-team-analytics-keyboard-value {
+    margin-top: 2px;
+    color: $ta-text;
+    font-size: $ta-font-xl;
+    font-weight: $ta-weight-regular;
+    line-height: $ta-line-xl;
+    font-variant-numeric: tabular-nums;
+}
+
+.cvat-team-analytics-keyboard-share {
+    height: $keyboard-share-height;
+    margin-top: $ta-section-gap;
+    overflow: hidden;
+    border-radius: $keyboard-share-height * 0.5;
+    background: $ta-data-soft;
+
+    > div {
+        height: 100%;
+        background: $ta-data;
+    }
+}
+
+// the left column's last block: 12px muted text pinned to the column's bottom, without the footnote's hairline (the
+// rest line beside it draws the card's one rule there)
+.cvat-team-analytics-keyboard .cvat-team-analytics-keyboard-note {
+    display: block;
+    margin: auto 0 0;
+    padding-top: $ta-header-gap;
+    color: $ta-text-muted;
+    font-size: $ta-font-xs;
+    line-height: $ta-line-xs;
+}
+
+.cvat-team-analytics-keyboard-top-title {
+    @include ta-card-title;
+
+    margin-bottom: 4px;
+}
+
 .cvat-team-analytics-hotkeys {
-    margin: $grid-unit-size * 0.75 0 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
     padding: 0;
     list-style: none;
 }
 
+// name, keys, bar, count: one row of 28px, the columns lined up from row to row
 .cvat-team-analytics-hotkey-row {
-    display: flex;
+    display: grid;
+    grid-template-columns:
+        minmax(0, min(var(--cvat-team-analytics-hotkey-name, #{$hotkey-name-fallback}), #{$hotkey-name-max}))
+        minmax(0, min(var(--cvat-team-analytics-hotkey-keys, #{$hotkey-keys-fallback}), #{$hotkey-keys-max}))
+        minmax($ta-gap * 3, 1fr)
+        $hotkey-value-width;
     align-items: center;
-    gap: $grid-unit-size * 1.25;
-    min-height: 30px;
+    column-gap: $ta-cell-padding-x;
+    min-height: $hotkey-row-height;
+    font-size: $ta-font-md;
+    line-height: $ta-line-md;
 }
 
 .cvat-team-analytics-hotkey-name {
-    width: 132px;
-    flex: none;
-    white-space: nowrap;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .cvat-team-analytics-hotkey-keys {
-    max-width: 96px;
-    flex: none;
-    padding: 1px 6px;
-    border: 1px solid #c4c4c4;
-    border-radius: 4px;
-    font-family: inherit;
-    font-size: 12px;
-    background: #fafafa;
-    white-space: nowrap;
+    justify-self: start;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 0 6px;
     overflow: hidden;
+    border: 1px solid $ta-line;
+    border-radius: 4px;
+    background: $ta-fill-soft;
+    color: $ta-text-muted;
+    font-family: inherit;
+    font-size: $ta-font-xs;
+    line-height: $ta-line-xs;
     text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .cvat-team-analytics-hotkey-bar {
-    flex: 1 1 auto;
-    min-width: 0;
     display: flex;
+    min-width: 0;
 
     > span {
-        height: 12px;
-        border-radius: 0 4px 4px 0;
+        height: $keyboard-share-height;
+        border-radius: 0 2px 2px 0;
     }
 }
 
 .cvat-team-analytics-hotkey-value {
-    flex: none;
-    font-size: 13px;
+    color: $ta-text;
+    font-size: $ta-font-sm;
+    text-align: right;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 
+// the hotkeys not shown, pinned to the column's bottom under a hairline; «Показать все» follows it
 .cvat-team-analytics-hotkeys-rest {
+    @include ta-footnote;
+
     display: flex;
     justify-content: space-between;
-    margin-top: $grid-unit-size;
-    color: #5c5c5c;
+    gap: $ta-cell-padding-x;
+    font-size: $ta-font-sm;
+    line-height: $ta-line-md;
+
+    > .cvat-team-analytics-value {
+        flex: none;
+        color: $ta-text;
+        font-size: $ta-font-sm;
+    }
 }
 
-.cvat-team-analytics-keyboard-not-recorded {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: $grid-unit-size * 0.5;
-    padding: $grid-unit-size * 3 0;
-    text-align: center;
+.cvat-team-analytics-keyboard-top > .cvat-team-analytics-show-all {
+    align-self: flex-start;
+    margin-top: 4px;
+}
+
+// no hotkeys in the period: the shared empty block fills the column
+.cvat-team-analytics-keyboard-top > .cvat-team-analytics-hotkeys-none {
+    flex: 1 0 auto;
+}
+
+// not recorded: the shared empty block fills the card and reads like the other empty and held-back blocks: 13px,
+// the first line a 600 statement in the text colour, the rest muted
+.cvat-team-analytics-keyboard-not-recorded .ant-typography {
+    font-size: inherit;
+    line-height: inherit;
+
+    &:first-child {
+        color: $ta-text;
+        font-weight: $ta-weight-strong;
+    }
 }

@@ -14,7 +14,9 @@ import { FullView as FullViewKey, FullViewRows, trendOfView } from './full-views
 import {
     MISSING, counted, dayLabel, exactHours, formatCount, formatHours, formatSeconds, formatShare, projectName,
 } from './format';
-import { OPERATION_LOOKS, operationParts, splitParts } from './operations';
+import {
+    OPERATION_LOOKS, hasNoJobWork, operationParts, splitParts,
+} from './operations';
 import { shapeWording } from './shapes';
 import { HotkeyLabels, hotkeyLabel } from './hotkeys';
 import { lookupProjectNames } from './project-names';
@@ -250,10 +252,13 @@ function TimeFullView({ overview }: { overview: Overview }): JSX.Element {
     const series = overview.time_series;
     if (!series) return <div className='cvat-team-analytics-full-message'>Нет данных о рабочем времени</div>;
     const weekly = series.unit === 'week';
+    const jobWork = !!overview.operations && !hasNoJobWork(overview.operations);
+    const plotted = jobWork || series.buckets.some((bucket) => bucket.working_time_ms > 0);
     return (
         <>
-            <Legend><Swatch color={WORKING_TIME_COLOR} name='Рабочее время' /></Legend>
-            <WorkingTimeOverPeriodCard series={series} large />
+            {/* the legend names the colour of the bars: none without them */}
+            {plotted ? <Legend><Swatch color={WORKING_TIME_COLOR} name='Рабочее время' /></Legend> : null}
+            <WorkingTimeOverPeriodCard series={series} large jobWork={jobWork} />
             <div className='cvat-team-analytics-full-values-title'>Все значения</div>
             <ul className='cvat-team-analytics-full-values'>
                 {series.buckets.map((bucket) => (
