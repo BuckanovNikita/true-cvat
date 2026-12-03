@@ -1124,6 +1124,11 @@ async function instanceNames(browser, orgs) {
     check(subtitle.includes('Все организации и личные пространства'), `the heading reads "${subtitle.trim()}", expected instance scope`);
     await openSelector(page, keys, 'project');
     await page.waitFor(OPTIONS_LOADED, 'instance scope project options loaded', 60000);
+    // the names of the options are asked for once the options are there (team-analytics-page.tsx, loadOptions) and
+    // arrive a moment later; until then an option reads "Проект #N". Give that answer time, then judge as before:
+    // an option still shown by its number after the wait fails the check below
+    await page.waitFor('![...document.querySelectorAll(".cvat-team-analytics-filter-popup li.cvat-team-analytics-filter-option[role=option]")]'
+        + '.some((o) => /^Проект #\\d+$/.test(o.textContent.trim()))', 'project names of the options', 15000).catch(() => null);
     const opened = await page.evaluate('[...document.querySelectorAll(".cvat-team-analytics-filter-popup li.cvat-team-analytics-filter-option[role=option]")].map((o) => o.textContent.trim())');
     const numbered = opened.filter((o) => /^Проект #\d+$/.test(o));
     // every organization's first name, found by its name at instance scope
