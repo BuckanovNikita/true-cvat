@@ -2,7 +2,7 @@
 
 ## Purpose and layout
 
-`BuckanovNikita/true-cvat` is a GitHub fork of `cvat-ai/cvat` (upstream v2.82.0). It adds per-stage/state task progress (UI-1, UI-2), wider organization issue/comment permissions (IAM-1), admin-only organization creation (IAM-2), the Team Analytics page inside the backend (TA-1), shortcut hints in the annotation view (UI-3), and its own server and UI images and two Helm charts (BUILD-1). Architecture, decisions, Team Analytics internals, the upgrade and release procedures: [docs/maintainers/](docs/maintainers/README.md). Domain terms: [GLOSSARY.md](GLOSSARY.md). Install and operation, for devops: [docs/](docs/README.md). Russian overview: [README.fork.md](README.fork.md).
+`sv-vibe/true-cvat` is a GitHub fork of `cvat-ai/cvat` (upstream v2.82.0). It adds per-stage/state task progress (UI-1, UI-2), wider organization issue/comment permissions (IAM-1), admin-only organization creation (IAM-2), the Team Analytics page inside the backend (TA-1), shortcut hints in the annotation view (UI-3), and its own server and UI images and two Helm charts (BUILD-1). Architecture, decisions, Team Analytics internals, the upgrade and release procedures: [docs/maintainers/](docs/maintainers/README.md). Domain terms: [GLOSSARY.md](GLOSSARY.md). Install and operation, for devops: [docs/](docs/README.md). Russian overview: [README.fork.md](README.fork.md).
 
 - Branches: `main` = the upstream release, nothing else (fast-forward only); `develop` = default branch, base of every task branch, linear fork commits rebased onto `main`, no merge commits; `release` = `develop` without `local/`.
 - Fork code: `cvat/apps/team_analytics/` (backend app), `cvat-ui/src/components/team-analytics-page/`, `cvat-ui/src/utils/team-analytics-logging/`, `cvat-ui/src/utils/task-jobs-summary.ts`, `cvat-ui/src/components/tasks-page/task-jobs-progress.tsx`, `cvat-ui/src/utils/shortcut-hints/`, `cvat-ui/src/components/shortcut-hints/`; policies `cvat/apps/engine/rules/{issues,comments}.rego`.
@@ -71,7 +71,7 @@ ADR 0002 (no new event types), ADR 0003 (Kubernetes only), ADR 0006 (Team Analyt
 
 ## Release and delivery
 
-- Issues, specs, plans and status live in GitHub Issues in `BuckanovNikita/true-cvat`; this is what a skill calls the issue tracker. Search open and closed issues before creating one. Imported issues retain `SIP-NN` for historical search. Apply `stage: In Progress` for work that starts now, otherwise the stage of its triage role.
+- Issues, specs, plans and status live in GitHub Issues in `sv-vibe/true-cvat`; this is what a skill calls the issue tracker. Search open and closed issues before creating one. Imported issues retain `SIP-NN` for historical search. Apply `stage: In Progress` for work that starts now, otherwise the stage of its triage role.
 - Apply exactly one open stage label: `stage: Triage`, `stage: Backlog`, `stage: Todo`, `stage: In Progress`, or `stage: In Review`. Where a skill names a role, map it as follows:
 
   | Role | GitHub representation | Meaning |
@@ -84,7 +84,7 @@ ADR 0002 (no new event types), ADR 0003 (Kubernetes only), ADR 0006 (Team Analyt
 
   Remove `ready-for-human` when the issue leaves the role. Category roles are labels: `bug` and `enhancement`.
 - A feature is a parent issue with sub-issues; blocked-by relations override readiness. Set `stage: In Review` when implementation and its checks are ready; close as completed after the merged PR reaches `develop` and acceptance is met.
-- Work on a task branch from `develop`; push only the task branch; open the PR with `gh pr create -R BuckanovNikita/true-cvat --base develop` and check that the PR URL names true-cvat (a fork PR defaults to `cvat-ai/cvat`). Humans merge by squash or rebase.
+- Work on a task branch from `develop`; push only the task branch; open the PR with `gh pr create -R sv-vibe/true-cvat --base develop` and check that the PR URL names true-cvat (a fork PR defaults to `cvat-ai/cvat`). Humans merge by squash or rebase.
 - Never push `main`, `develop`, `release` or a tag, never merge locally to deliver, never use GitHub's "Sync fork". Upstream upgrades and release cuts follow docs/maintainers/upstream-upgrade.md and docs/maintainers/release.md and need the owner's word for each push. Publishing an image and deploying each need their own authorization.
 - Stacked PRs: record grouping in the linked GitHub issues; each descendant targets its parent branch; `--force-with-lease` only on task-owned branches.
 - PR texts, commit messages, and issues are public; review formerly private Linear material before posting it. Check output is not redacted (a failure prints absolute local paths): summarise it, never paste it raw into PRs or commits.

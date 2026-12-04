@@ -1,6 +1,6 @@
 # CVAT fork
 
-Форк — полный исходный код CVAT: репозиторий `BuckanovNikita/true-cvat`,
+Форк — полный исходный код CVAT: репозиторий `sv-vibe/true-cvat`,
 GitHub-форк `cvat-ai/cvat`, с тремя ветками ([ADR 0009](docs/maintainers/decisions.md#adr-0009)).
 `main` — релиз upstream, на котором стоит форк, без единого изменения.
 `develop` — изменения форка: линейная цепочка коммитов поверх `main`.
